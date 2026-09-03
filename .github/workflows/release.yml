@@ -1,0 +1,31 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Create release if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view $env:GITHUB_REF_NAME 2>$null || gh release create $env:GITHUB_REF_NAME --generate-notes --title "Class Island $env:GITHUB_REF_NAME"
+      - name: Upload Windows executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload $env:GITHUB_REF_NAME dist/ClassIsland.exe --clobber

@@ -12,6 +12,7 @@
     "start": "npm run dev",
     "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js",
     "test:ocr": "node scripts/verify-ocr.js",
+    "docs:screenshots": "electron scripts/capture-showcase.js",
     "build": "npm run prepare:ocr && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win portable",
     "build:dir": "npm run prepare:ocr && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --dir"
   },

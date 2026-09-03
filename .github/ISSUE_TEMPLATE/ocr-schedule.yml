@@ -1,0 +1,51 @@
+name: Unsupported timetable format
+description: Help Class Island recognize another school timetable layout
+title: "[OCR format]: "
+labels: [ocr, help-wanted]
+body:
+  - type: markdown
+    attributes:
+      value: Please attach only an anonymized timetable. Replace student names, IDs, emails, and private school URLs before uploading.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Timetable language
+      options:
+        - Chinese
+        - English
+        - Chinese and English
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: layout
+    attributes:
+      label: Layout description
+      description: Does it use weekday columns, numbered periods, or exact times inside each cell?
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Two expected course results
+      placeholder: "Monday | English 10 | 09:15–10:20 | Room 306"
+    validations:
+      required: true
+  - type: textarea
+    id: raw
+    attributes:
+      label: OCR raw text
+      description: Paste the app's OCR raw text if available.
+      render: text
+  - type: textarea
+    id: image
+    attributes:
+      label: Anonymized image
+      description: Drag a sanitized PNG or JPG here.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: The sample contains no real student name, student ID, email, or private school URL.
+          required: true

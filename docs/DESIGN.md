@@ -1,18 +1,53 @@
-# 组件设计说明
+# Dynamic Island design notes
 
-## 视觉语言
+## Purpose
 
-- 主体是低打扰的黑色玻璃胶囊，保留参考项目的红紫渐变、细进度条和发光状态点。
-- 折叠态只回答三个问题：下一节是什么、还有多久、在哪里。
-- 悬停态展开当日进度、上课时间、课前备注和管理入口。
-- 红色代表五分钟内即将上课，黄色代表半小时内，绿色代表时间充足，蓝紫色代表今日课程结束。
+The island should answer the next time-sensitive question without becoming another dashboard. Schedule editing and OCR correction belong in the manager window; the island stays quiet until a course needs attention.
 
-## 数据流
+## States
+
+| State | Size | Information |
+| --- | --- | --- |
+| Idle | 206 × 44 | Next course and start time |
+| Peek | 486 × 126 | Next course details and management actions |
+| Alert | 520 × 132 | 10/5 minute warning, room, note, and ten-second lifetime bar |
+| In class | 452 × 78 | Course, room, remaining time, and live progress |
+
+The Electron window dimensions live in `WIDGET_SIZES` inside `src/main/main.js`. Matching island dimensions and transitions live in `src/renderer/styles.css`.
+
+## Visual language
+
+- Near-black background keeps the widget visually close to a hardware island.
+- Red marks time-sensitive or active states.
+- Yellow marks an approaching course.
+- Green marks a normal upcoming course.
+- Violet identifies ready or completed states and connects the island to the manager window.
+- Motion lasts only long enough to explain state change. Reduced-motion preferences disable decorative animation.
+
+## Interaction
+
+- Hovering an idle island opens the peek state.
+- Leaving the island returns it to the correct idle or in-class state.
+- Double-clicking opens schedule management.
+- A reminder temporarily owns the island for ten seconds, even if the manager is closed.
+- Global shortcuts provide the same actions without requiring pointer interaction.
+
+## Data flow
 
 ```text
-PNG/JPG 课表 → 本地 OCR → 中英文星期/列推断 → 节次或具体时间段 → 课表候选 → 人工校对 → 本地 JSON
-                                                          ↓
-系统托盘常驻 ← 提醒调度器 ← 今日课程实例 ← 悬浮胶囊
+PNG/JPG
+   │
+   ▼
+local Tesseract worker ──► word positions + raw text
+   │
+   ▼
+schedule parser ──► editable candidates ──► confirmed local schedule
+                                               │
+                                               ▼
+notes + reminder plan ──► 10/5 minute alert ──► island state + local chime
+                                               │
+                                               ▼
+                                       live in-class progress
 ```
 
-OCR 只产生“候选课程”，保存前始终允许增删改。提醒调度器每 15 秒检查一次，提醒键按“日期 + 课程 + 类型”去重，即使窗口隐藏也继续工作。
+OCR output is never written directly into the official schedule. The correction table is a required boundary between probabilistic recognition and reliable reminders.
