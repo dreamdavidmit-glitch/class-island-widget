@@ -1,0 +1,70 @@
+{
+  "name": "class-island-widget",
+  "version": "1.3.0",
+  "description": "离线课表识别与课程提醒 Windows 桌面组件",
+  "main": "src/main/main.js",
+  "author": "Class Island Widget Contributors",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "prepare:ocr": "node scripts/prepare-ocr-assets.js",
+    "dev": "npm run prepare:ocr && electron .",
+    "start": "npm run dev",
+    "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js",
+    "test:ocr": "node scripts/verify-ocr.js",
+    "build": "npm run prepare:ocr && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win portable",
+    "build:dir": "npm run prepare:ocr && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --dir"
+  },
+  "build": {
+    "appId": "cn.classisland.schedule.widget",
+    "productName": "Class Island",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/app-icon.png",
+      "assets/tray-icon.png",
+      "assets/sounds/**/*",
+      "package.json",
+      "node_modules/tesseract.js/**/*",
+      "node_modules/tesseract.js-core/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/ocr",
+        "to": "ocr",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/tesseract.js/**/*",
+      "node_modules/tesseract.js-core/**/*"
+    ],
+    "win": {
+      "icon": "assets/app-icon.png",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "ClassIsland.exe"
+    }
+  },
+  "dependencies": {
+    "@tesseract.js-data/chi_sim": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "7.0.0"
+  },
+  "devDependencies": {
+    "electron": "31.7.7",
+    "electron-builder": "24.13.3"
+  }
+}

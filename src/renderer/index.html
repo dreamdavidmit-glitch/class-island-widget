@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Class Island</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main id="widget" class="widget" data-mode="idle" data-tone="calm">
+      <section id="island" class="island drag-region" aria-label="课程提醒灵动岛">
+        <div class="idle-view">
+          <span id="statusDot" class="status-dot" aria-hidden="true"></span>
+          <strong id="miniTitle">Class Island</strong>
+          <span id="miniTime">待设置</span>
+        </div>
+        <div class="class-view">
+          <div class="class-line">
+            <span class="live-badge"><i></i>上课中</span>
+            <strong id="activeCourse">课程</strong>
+            <span id="classRemaining">剩余 --</span>
+          </div>
+          <div class="class-track" aria-label="课程进度"><span id="classTrackFill"></span></div>
+          <div class="class-meta"><span id="classRoom">地点未填写</span><span id="classClock">--:-- — --:--</span></div>
+        </div>
+        <div class="alert-view no-drag">
+          <div class="alert-icon" aria-hidden="true"><span>♪</span></div>
+          <div class="alert-copy">
+            <span id="alertEyebrow" class="alert-eyebrow">10 MINUTES · 课前提醒</span>
+            <strong id="alertCourse">课程提醒</strong>
+            <span id="alertMeta">即将开始</span>
+            <span id="alertNote" class="alert-note"></span>
+          </div>
+          <button id="alertOpenBtn" type="button">查看课表</button>
+          <div class="alert-life"><span id="alertLifeFill"></span></div>
+        </div>
+        <div class="peek-view no-drag">
+          <div class="peek-copy">
+            <span id="peekEyebrow">NEXT · 下一节</span>
+            <strong id="peekCourse">还没有课程</strong>
+            <span id="peekMeta">双击打开课表管理</span>
+          </div>
+          <div class="peek-actions">
+            <button id="noteBtn" type="button">明日备注</button>
+            <button id="manageBtn" type="button">课表管理</button>
+            <button id="hideBtn" class="close-button" type="button" title="隐藏悬浮窗" aria-label="隐藏悬浮窗">×</button>
+          </div>
+        </div>
+      </section>
+      <audio id="alertSound" preload="auto" src="../../assets/sounds/class-chime.wav"></audio>
+    </main>
+    <script src="renderer.js"></script>
+  </body>
+</html>

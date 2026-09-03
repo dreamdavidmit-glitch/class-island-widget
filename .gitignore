@@ -1,0 +1,6 @@
+node_modules/
+dist/
+assets/ocr/*.traineddata.gz
+*.log
+/*.traineddata
+work/
