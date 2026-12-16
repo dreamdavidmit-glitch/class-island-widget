@@ -15,12 +15,14 @@ const WIDGET_CONTENT = {
   alert: { width: 544, height: 146 },
   peek: { width: 512, height: 128 }
 };
-const WIDGET_SIZES = Object.fromEntries(
-  Object.entries(WIDGET_CONTENT).map(([mode, size]) => [
-    mode,
-    { width: size.width + WIDGET_PADDING * 2, height: size.height + WIDGET_PADDING * 2 }
-  ])
-);
+// The widget window keeps the largest footprint for the whole session. The
+// island itself morphs inside it with CSS, so hover/alert mode changes never
+// resize the BrowserWindow (resizing during a transition caused visible jumps
+// and edge flicker while the pointer was near the capsule).
+const WIDGET_WINDOW = {
+  width: Math.max(...Object.values(WIDGET_CONTENT).map((size) => size.width)) + WIDGET_PADDING * 2,
+  height: Math.max(...Object.values(WIDGET_CONTENT).map((size) => size.height)) + WIDGET_PADDING * 2
+};
 
 let widgetWindow;
 let managerWindow;
@@ -30,7 +32,7 @@ let reminders;
 let ocr;
 let isQuitting = false;
 let widgetMode = "idle";
-let widgetResizeTimer = null;
+
 let widgetTracker = null;
 let widgetHovering = false;
 let widgetIgnoringMouse = null;
@@ -74,7 +76,7 @@ async function startApp() {
 
 function createWidgetWindow() {
   if (widgetWindow && !widgetWindow.isDestroyed()) return widgetWindow;
-  const size = WIDGET_SIZES.idle;
+  const size = WIDGET_WINDOW;
   widgetWindow = new BrowserWindow({
     width: size.width,
     height: size.height,
@@ -108,22 +110,24 @@ function createWidgetWindow() {
     widgetWindow = null;
   });
   widgetWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
-  if (!widgetTracker) widgetTracker = setInterval(refreshWidgetHover, 60);
+  if (!widgetTracker) widgetTracker = setInterval(refreshWidgetHover, 40);
   return widgetWindow;
 }
 
 function refreshWidgetHover() {
   if (!widgetWindow || widgetWindow.isDestroyed()) return;
   const bounds = widgetWindow.getBounds();
-  const size = WIDGET_SIZES[widgetMode] || WIDGET_SIZES.idle;
-  const contentWidth = size.width - WIDGET_PADDING * 2;
-  const contentHeight = size.height - WIDGET_PADDING * 2;
+  const content = WIDGET_CONTENT[widgetMode] || WIDGET_CONTENT.idle;
   let inside = false;
   if (widgetWindow.isVisible()) {
     const point = screen.getCursorScreenPoint();
+    const left = bounds.x + (bounds.width - content.width) / 2;
+    const top = bounds.y + WIDGET_PADDING;
     inside =
-      Math.abs(point.x - (bounds.x + bounds.width / 2)) <= contentWidth / 2 &&
-      Math.abs(point.y - (bounds.y + bounds.height / 2)) <= contentHeight / 2;
+      point.x >= left &&
+      point.x <= left + content.width &&
+      point.y >= top &&
+      point.y <= top + content.height;
   }
   if (inside !== widgetHovering) {
     widgetHovering = inside;
@@ -293,37 +297,15 @@ function registerGlobalShortcuts(settings) {
 }
 
 function setWidgetMode(mode) {
-  const window = widgetWindow;
-  if (!window || window.isDestroyed()) return false;
-  const next = Object.hasOwn(WIDGET_SIZES, mode) ? mode : "idle";
-  if (next === widgetMode && !widgetResizeTimer) return widgetMode;
-  clearTimeout(widgetResizeTimer);
-  const bounds = window.getBounds();
-  const size = WIDGET_SIZES[next];
-  const applySize = () => {
-    if (!widgetWindow || widgetWindow.isDestroyed()) return;
-    const latest = widgetWindow.getBounds();
-    widgetWindow.setMinimumSize(1, 1);
-    widgetWindow.setBounds({
-      x: latest.x + Math.round((latest.width - size.width) / 2),
-      y: latest.y,
-      width: size.width,
-      height: size.height
-    }, true);
-    widgetWindow.setMinimumSize(size.width, size.height);
-    widgetResizeTimer = null;
-  };
-  widgetMode = next;
-  const shrinking = size.width < bounds.width || size.height < bounds.height;
-  if (shrinking) widgetResizeTimer = setTimeout(applySize, 360);
-  else applySize();
+  if (!widgetWindow || widgetWindow.isDestroyed()) return false;
+  widgetMode = Object.hasOwn(WIDGET_CONTENT, mode) ? mode : "idle";
   return widgetMode;
 }
 
 function placeWidget() {
   if (!widgetWindow || widgetWindow.isDestroyed()) return;
   const display = screen.getPrimaryDisplay();
-  const size = WIDGET_SIZES[widgetMode] || WIDGET_SIZES.idle;
+  const size = WIDGET_WINDOW;
   widgetWindow.setBounds({
     x: display.workArea.x + Math.round((display.workArea.width - size.width) / 2),
     // Keep the visible capsule flush with the top edge; the padding around

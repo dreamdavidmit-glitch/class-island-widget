@@ -29,6 +29,7 @@ button { font: inherit; }
 .drag-region { -webkit-app-region: drag; }
 .no-drag, button { -webkit-app-region: no-drag; }
 .widget { position: relative; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; }
+body.padded-window .widget { align-items: flex-start; padding-top: 24px; }
 
 .island {
   position: relative;

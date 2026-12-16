@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.1 — 2026-12-16
+
+### Dynamic Island stability
+
+- The widget BrowserWindow now keeps a fixed 592×194 footprint for the whole session; mode changes only morph the island inside it. This removes the BrowserWindow resizes that caused visible vertical jumps and edge flicker while hovering.
+- The island is top-anchored inside the fixed window (24px padding), so its top edge stays flush with the work area through every morph.
+- Hover hit-testing now uses the exact current content rectangle (horizontally centered, 24px from the window top) instead of assuming the content is vertically centered in a resizing window.
+- Removed the 360ms shrink timer; the hover intent (110ms) and collapse delay (220ms) are unchanged.
+- Cursor polling runs every 40ms (was 60ms) for snappier hover entry, and the once-per-second render no longer rewrites unchanged text, attributes, or progress values while the peek view is open.
+
 ## 3.0.0 — 2026-12-16
 
 ### Apple-inspired Liquid Glass redesign

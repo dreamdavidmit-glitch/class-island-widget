@@ -49,6 +49,7 @@ function noopSubscription() {
 }
 
 contextBridge.exposeInMainWorld("classIsland", {
+  paddedWidget: false,
   getData: async () => data,
   saveCourses: async () => data,
   addNote: async () => data,

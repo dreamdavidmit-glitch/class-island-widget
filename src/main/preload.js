@@ -7,6 +7,7 @@ function on(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld("classIsland", {
+  paddedWidget: true,
   getData: () => ipcRenderer.invoke("data:get"),
   saveCourses: (courses) => ipcRenderer.invoke("schedule:save", courses),
   addNote: (note) => ipcRenderer.invoke("note:add", note),

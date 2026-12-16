@@ -24,11 +24,11 @@ The default dwell time for an alert is 10 seconds and can be changed in the app 
 
 ## Change the island size or position
 
-- Content sizes: `WIDGET_CONTENT` and `WIDGET_PADDING` in `src/main/main.js` (`WIDGET_SIZES` is derived from them)
+- Content sizes: `WIDGET_CONTENT` and `WIDGET_PADDING` in `src/main/main.js` (the fixed window `WIDGET_WINDOW` is derived from the largest mode)
 - Island dimensions, colors, radii, and transitions: `src/renderer/styles.css`
 - Initial screen position: `placeWidget()` in `src/main/main.js` (the window's top padding sits above the work area so the capsule is flush with the top edge)
 
-Keep the CSS island dimensions equal to `WIDGET_CONTENT`; the window adds `WIDGET_PADDING` around them for shadow and hover hit-testing. If you change a mode's content size, update both files.
+Keep the CSS island dimensions equal to `WIDGET_CONTENT`; the fixed window adds `WIDGET_PADDING` around them for shadow and hover hit-testing. If you change a mode's content size, update both files; the window grows only if the new largest mode needs more room, so hover/alert mode changes never resize it.
 
 ## Change the island transparency
 

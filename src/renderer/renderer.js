@@ -9,6 +9,8 @@ const els = Object.fromEntries(
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 24;
 
+if (window.classIsland.paddedWidget) document.body.classList.add("padded-window");
+
 let appData = null;
 let visualMode = "idle";
 let hovered = false;
@@ -80,42 +82,51 @@ function applyAppearance() {
   document.documentElement.style.setProperty("--island-alpha", opacity.toFixed(2));
 }
 
+function setText(element, value) {
+  if (element && element.textContent !== value) element.textContent = value;
+}
+
+function setTone(value) {
+  if (els.widget.dataset.tone !== value) els.widget.dataset.tone = value;
+}
+
 function render() {
   if (!appData) return;
   const now = new Date();
   const occurrence = findOccurrence(now);
   const alertActive = Boolean(alertState);
   if (!occurrence) {
-    els.miniTitle.textContent = appData.courses.length ? "本周课程完成" : "Class Island";
-    els.miniTime.textContent = appData.courses.length ? "DONE" : "待设置";
-    els.peekEyebrow.textContent = "READY · 课程提醒";
-    els.peekCourse.textContent = appData.courses.length ? "本周课程已结束" : "还没有导入课表";
-    els.peekMeta.textContent = "双击灵动岛打开课表管理";
-    els.widget.dataset.tone = "done";
+    setText(els.miniTitle, appData.courses.length ? "本周课程完成" : "Class Island");
+    setText(els.miniTime, appData.courses.length ? "DONE" : "待设置");
+    setText(els.peekEyebrow, "READY · 课程提醒");
+    setText(els.peekCourse, appData.courses.length ? "本周课程已结束" : "还没有导入课表");
+    setText(els.peekMeta, "双击灵动岛打开课表管理");
+    setTone("done");
     if (!alertActive && visualMode === "class") changeMode("idle");
     return;
   }
 
   const { course, start, end, state, offset } = occurrence;
   const room = course.room || "地点未填写";
-  els.miniTitle.textContent = course.name;
-  els.miniTime.textContent = state === "current" ? "上课中" : course.startTime;
-  els.peekEyebrow.textContent = state === "current" ? "NOW · 正在上课" : "NEXT · 下一节";
-  els.peekCourse.textContent = course.name;
-  els.peekMeta.textContent = `${dayLabel(offset)} ${course.startTime}–${course.endTime} · ${room}`;
+  setText(els.miniTitle, course.name);
+  setText(els.miniTime, state === "current" ? "上课中" : course.startTime);
+  setText(els.peekEyebrow, state === "current" ? "NOW · 正在上课" : "NEXT · 下一节");
+  setText(els.peekCourse, course.name);
+  setText(els.peekMeta, `${dayLabel(offset)} ${course.startTime}–${course.endTime} · ${room}`);
   if (state === "current") {
     const total = Math.max(1, end - start);
     const progress = Math.min(100, Math.max(0, ((now - start) / total) * 100));
-    els.activeCourse.textContent = course.name;
-    els.classRemaining.textContent = `剩余 ${formatRemaining(end - now)}`;
-    els.classTrackFill.style.width = `${progress}%`;
-    els.classRoom.textContent = room;
-    els.classClock.textContent = `${course.startTime} — ${course.endTime}`;
-    els.widget.dataset.tone = "current";
+    setText(els.activeCourse, course.name);
+    setText(els.classRemaining, `剩余 ${formatRemaining(end - now)}`);
+    const width = `${progress.toFixed(1)}%`;
+    if (els.classTrackFill.style.width !== width) els.classTrackFill.style.width = width;
+    setText(els.classRoom, room);
+    setText(els.classClock, `${course.startTime} — ${course.endTime}`);
+    setTone("current");
     if (!alertActive && visualMode !== "class" && visualMode !== "peek") changeMode("class");
   } else {
     const minutes = Math.ceil((start - now) / 60_000);
-    els.widget.dataset.tone = minutes <= 5 ? "urgent" : minutes <= 10 ? "soon" : "calm";
+    setTone(minutes <= 5 ? "urgent" : minutes <= 10 ? "soon" : "calm");
     if (!alertActive && visualMode === "class") changeMode("idle");
   }
 }
