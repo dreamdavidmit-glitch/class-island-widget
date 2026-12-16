@@ -392,6 +392,9 @@ td select option { color: var(--ink); background: #ffffff; }
 .setting-copy strong { color: var(--ink); font-size: 13px; font-weight: 600; }
 .setting-copy small { margin-top: 4px; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
 .value-pill { flex: none; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink-2); font-family: var(--mono); font-size: 11px; white-space: nowrap; }
+.range-field { flex: none; display: flex; align-items: center; gap: 12px; }
+.range-field input[type="range"] { width: 150px; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.range-field span { min-width: 52px; text-align: right; color: var(--ink-2); font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .shortcut-settings { padding: 2px 0 0; }
 .shortcut-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 8px 0 6px; }
 .shortcut-status { flex: none; padding: 4px 9px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: 10.5px; font-weight: 550; white-space: nowrap; }

@@ -1,17 +1,20 @@
 const els = Object.fromEntries(
   [
     "widget", "island", "statusDot", "miniTitle", "miniTime", "activeCourse", "classRemaining",
-    "classTrackFill", "classRoom", "classClock", "alertEyebrow", "alertCourse", "alertMeta", "alertLifeFill",
-    "alertNote", "alertOpenBtn", "peekEyebrow", "peekCourse", "peekMeta", "noteBtn", "manageBtn",
-    "hideBtn", "alertSound"
+    "classTrackFill", "classRoom", "classClock", "alertEyebrow", "alertCourse", "alertMeta",
+    "alertNote", "alertRingFill", "alertOpenBtn", "peekEyebrow", "peekCourse", "peekMeta",
+    "noteBtn", "manageBtn", "hideBtn", "alertSound"
   ].map((id) => [id, document.querySelector(`#${id}`)])
 );
 
+const RING_CIRCUMFERENCE = 2 * Math.PI * 24;
+
 let appData = null;
 let visualMode = "idle";
-let alertUntil = 0;
-let alertTimer = null;
-let hoverTimer = null;
+let hovered = false;
+let alertState = null;
+let hoverIntentTimer = null;
+let collapseTimer = null;
 
 function parseOnDate(date, time) {
   const [hour, minute] = String(time).split(":").map(Number);
@@ -71,11 +74,17 @@ function changeMode(mode) {
   window.classIsland.setWidgetMode(mode).catch(console.error);
 }
 
+function applyAppearance() {
+  const value = Number(appData?.settings?.islandOpacity);
+  const opacity = Number.isFinite(value) ? Math.min(1, Math.max(0.7, value)) : 0.94;
+  document.documentElement.style.setProperty("--island-alpha", opacity.toFixed(2));
+}
+
 function render() {
   if (!appData) return;
   const now = new Date();
   const occurrence = findOccurrence(now);
-  const alertActive = Date.now() < alertUntil;
+  const alertActive = Boolean(alertState);
   if (!occurrence) {
     els.miniTitle.textContent = appData.courses.length ? "本周课程完成" : "Class Island";
     els.miniTime.textContent = appData.courses.length ? "DONE" : "待设置";
@@ -116,43 +125,128 @@ function playAlertSound() {
   els.alertSound.play().catch((error) => console.warn(`提示音播放失败：${error.message}`));
 }
 
+function renderAlertRing() {
+  if (!alertState) return;
+  const remaining = alertState.paused ? alertState.remainingMs : Math.max(0, alertState.endsAt - Date.now());
+  const fraction = Math.min(1, Math.max(0, remaining / alertState.durationMs));
+  els.alertRingFill.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - fraction));
+}
+
+function alertTick() {
+  if (!alertState) return;
+  renderAlertRing();
+  alertState.raf = requestAnimationFrame(alertTick);
+}
+
+function clearAlert() {
+  if (!alertState) return;
+  clearTimeout(alertState.timer);
+  if (alertState.raf) cancelAnimationFrame(alertState.raf);
+  alertState = null;
+}
+
+function finishAlert() {
+  if (!alertState) return;
+  clearAlert();
+  els.alertRingFill.style.strokeDashoffset = "0";
+  changeMode(baseMode());
+  render();
+}
+
+function scheduleAlertEnd(delay) {
+  if (!alertState) return;
+  clearTimeout(alertState.timer);
+  alertState.remainingMs = Math.max(0, delay);
+  if (!alertState.paused) alertState.endsAt = Date.now() + delay;
+  alertState.timer = setTimeout(finishAlert, Math.max(0, delay));
+}
+
+function pauseAlert() {
+  if (!alertState || alertState.paused) return;
+  alertState.remainingMs = Math.max(0, alertState.endsAt - Date.now());
+  alertState.paused = true;
+  clearTimeout(alertState.timer);
+  alertState.timer = null;
+}
+
+function resumeAlert() {
+  if (!alertState || !alertState.paused) return;
+  alertState.paused = false;
+  alertState.endsAt = Date.now() + alertState.remainingMs;
+  alertState.timer = setTimeout(finishAlert, alertState.remainingMs);
+}
+
 function showAlert(payload) {
-  clearTimeout(alertTimer);
-  const duration = Number(payload.durationMs) || 10_000;
+  clearAlert();
+  const duration = Math.max(1000, Number(payload.durationMs) || 10_000);
   const course = payload.course || {};
   const notes = Array.isArray(payload.notes) ? payload.notes : [];
   els.alertEyebrow.textContent = `${payload.minutes} MINUTES · 课前提醒`;
   els.alertCourse.textContent = course.name || "课程提醒";
   els.alertMeta.textContent = `${course.startTime || "--:--"}${course.room ? ` · ${course.room}` : ""}`;
   els.alertNote.textContent = notes.length ? `备注：${notes.map((note) => note.content).join("；")}` : "准备好课本，按时到达教室";
-  alertUntil = Date.now() + duration;
-  els.alertLifeFill.style.animation = "none";
-  void els.alertLifeFill.offsetWidth;
-  els.alertLifeFill.style.animation = "";
+  alertState = {
+    durationMs: duration,
+    remainingMs: duration,
+    endsAt: Date.now() + duration,
+    paused: false,
+    timer: null,
+    raf: null
+  };
+  els.alertRingFill.style.strokeDashoffset = "0";
   changeMode("alert");
+  renderAlertRing();
+  alertState.raf = requestAnimationFrame(alertTick);
+  scheduleAlertEnd(duration);
+  if (hovered) pauseAlert();
   playAlertSound();
-  alertTimer = setTimeout(() => {
-    alertUntil = 0;
-    changeMode(baseMode());
-    render();
-  }, duration);
 }
 
-els.island.addEventListener("mouseenter", () => {
-  clearTimeout(hoverTimer);
-  if (Date.now() >= alertUntil && baseMode() === "idle") changeMode("peek");
-});
-els.island.addEventListener("mouseleave", () => {
-  if (Date.now() < alertUntil) return;
-  hoverTimer = setTimeout(() => changeMode(baseMode()), 180);
-});
+function handleHover(next) {
+  hovered = Boolean(next);
+  clearTimeout(hoverIntentTimer);
+  clearTimeout(collapseTimer);
+  hoverIntentTimer = null;
+  collapseTimer = null;
+  if (alertState) {
+    if (hovered) pauseAlert();
+    else resumeAlert();
+    return;
+  }
+  if (hovered) {
+    if (visualMode === "idle") {
+      hoverIntentTimer = setTimeout(() => {
+        hoverIntentTimer = null;
+        if (hovered && !alertState && visualMode === "idle") changeMode("peek");
+      }, 110);
+    }
+  } else if (visualMode === "peek") {
+    collapseTimer = setTimeout(() => {
+      collapseTimer = null;
+      if (!hovered && !alertState && visualMode === "peek") changeMode(baseMode());
+    }, 220);
+  }
+}
+
 els.island.addEventListener("dblclick", () => window.classIsland.openManager("schedule"));
 els.manageBtn.addEventListener("click", () => window.classIsland.openManager("schedule"));
-els.alertOpenBtn.addEventListener("click", () => window.classIsland.openManager("schedule"));
+els.alertOpenBtn.addEventListener("click", () => {
+  window.classIsland.openManager("schedule");
+  if (alertState) finishAlert();
+});
 els.noteBtn.addEventListener("click", () => window.classIsland.openManager("notes"));
 els.hideBtn.addEventListener("click", () => window.classIsland.hideWidget());
 
 window.classIsland.onWidgetAlert(showAlert);
-window.classIsland.onDataChanged((data) => { appData = data; render(); });
-window.classIsland.getData().then((data) => { appData = data; render(); });
+window.classIsland.onWidgetHover?.(handleHover);
+window.classIsland.onDataChanged((data) => {
+  appData = data;
+  applyAppearance();
+  render();
+});
+window.classIsland.getData().then((data) => {
+  appData = data;
+  applyAppearance();
+  render();
+});
 setInterval(render, 1000);

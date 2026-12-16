@@ -18,15 +18,21 @@ Edit `ALERT_MINUTES` in `src/shared/reminder-plan.js`:
 const ALERT_MINUTES = Object.freeze([10, 5]);
 ```
 
-Update the matching expectations in `scripts/verify-reminders.js`, then run `npm test`. The reminder service checks every 15 seconds and uses one delivery key per date, course, and reminder threshold.
+Update the matching expectations in `scripts/verify-reminders.js`, then run `npm test`. The reminder service checks every 5 seconds and uses one delivery key per date, course, and reminder threshold.
+
+The default dwell time for an alert is 10 seconds and can be changed in the app under **提醒设置 → 灵动岛停留时间**, or by changing the `alertSeconds` default in `src/main/schedule-store.js`.
 
 ## Change the island size or position
 
-- Window sizes: `WIDGET_SIZES` in `src/main/main.js`
-- Island dimensions, colors, and transitions: `src/renderer/styles.css`
-- Initial screen position: `placeWidget()` in `src/main/main.js`
+- Content sizes: `WIDGET_CONTENT` and `WIDGET_PADDING` in `src/main/main.js` (`WIDGET_SIZES` is derived from them)
+- Island dimensions, colors, radii, and transitions: `src/renderer/styles.css`
+- Initial screen position: `placeWidget()` in `src/main/main.js` (4px window offset + 20px padding gives the 24px top gap)
 
-Keep the BrowserWindow size slightly larger than the CSS island size so shadows are not clipped.
+Keep the CSS island dimensions equal to `WIDGET_CONTENT`; the window adds `WIDGET_PADDING` around them for shadow and hover hit-testing. If you change a mode's content size, update both files.
+
+## Change the island transparency
+
+Set the default `islandOpacity` in `src/main/schedule-store.js` (0.7–1, default 0.94), or drag **灵动岛不透明度** in the app's settings. The value is applied as `--island-alpha` on the capsule background only.
 
 ## Replace the reminder sound
 
@@ -62,7 +68,7 @@ npm test
 npm run build
 ```
 
-Launch `dist/ClassIsland.exe`, use **Test Dynamic Island Reminder** in settings, and confirm that the island retracts after 10 seconds.
+Launch `dist/ClassIsland.exe`, use **Test Dynamic Island Reminder** in settings, and confirm that the island retracts after the configured dwell time (10 seconds by default), pauses while hovered, and lets clicks pass through the transparent area around the capsule.
 
 ## Related
 

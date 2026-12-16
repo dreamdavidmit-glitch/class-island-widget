@@ -6,14 +6,16 @@ The island should answer the next time-sensitive question without becoming anoth
 
 ## States
 
-| State | Size | Information |
+| State | Content size | Information |
 | --- | --- | --- |
-| Idle | 206 × 44 | Next course and start time |
-| Peek | 486 × 126 | Next course details and management actions |
-| Alert | 520 × 132 | 10/5 minute warning, room, note, and ten-second lifetime bar |
-| In class | 452 × 78 | Course, room, remaining time, and live progress |
+| Idle | 224 × 44 | Next course and start time |
+| Peek | 512 × 128 | Next course details and management actions |
+| Alert | 544 × 146 | 10/5 minute warning, room, note, and a circular countdown ring around the alert icon |
+| In class | 468 × 78 | Course, room, remaining time, and live progress |
 
-The Electron window dimensions live in `WIDGET_SIZES` inside `src/main/main.js`. Matching island dimensions and transitions live in `src/renderer/styles.css`.
+The island is a floating capsule centered under the top edge (about 24px clearance). `WIDGET_CONTENT` in `src/main/main.js` holds the content sizes; the Electron window adds `WIDGET_PADDING` (20px) on every side for shadow and breathing room, and `WIDGET_SIZES` is derived from those two. Matching content sizes, radii, and morph transitions live in `src/renderer/styles.css`.
+
+Transitions use a 300ms spring morph for width, height, and radius, while the outgoing view fades in 150ms and the incoming view settles over 240ms. The transparent padding around the capsule is click-through: the main process tracks the cursor against the current content rect and toggles `setIgnoreMouseEvents` so desktop clicks land normally.
 
 ## Visual language
 
@@ -30,15 +32,16 @@ The interface is split into two deliberate halves: a paper-light workspace and a
 - Cards share an 18px radius, hairline borders, and a 22–24px padding rhythm; section headings carry a small icon or step chip, a one-line description, and at most one primary action.
 - Inputs, selects, switches, and shortcut recorders all have explicit hover and focus-visible states. Empty states name the next action instead of leaving a blank area.
 - The table keeps a sticky header, borderless rows that reveal a light field on hover, and a row-level remove action so OCR corrections never require leaving the page.
+- Settings include **灵动岛停留时间** (`alertSeconds`, 5–30s, default 10s) and **灵动岛不透明度** (`islandOpacity`, 70–100%, default 94%). The opacity applies to the island's black capsule background only; text stays opaque.
 - Section switches use a short translate/fade; reduced-motion preferences collapse it. The island's four states remain driven only by `data-mode` and `data-tone`.
 
 ## Interaction
 
-- Hovering an idle island opens the peek state.
-- Leaving the island returns it to the correct idle or in-class state.
-- Double-clicking opens schedule management.
-- A reminder temporarily owns the island for ten seconds, even if the manager is closed.
-- Global shortcuts provide the same actions without requiring pointer interaction.
+- Hovering an idle island for 110ms opens the peek state; leaving it collapses back to the correct idle or in-class state after 220ms. The hover intent delay keeps a passer-by cursor from popping the panel.
+- A reminder temporarily owns the island: it expands with a spring, plays the local chime, and keeps a circular ring around the icon depleting over the configured `alertSeconds`. The countdown pauses while the pointer is over the capsule and resumes when it leaves.
+- Clicking **查看课表** opens schedule management and dismisses the alert immediately. Double-clicking the island opens schedule management from any state.
+- Reminder checks run every 5 seconds, so the 10/5 minute alerts land within a few seconds of their exact marks.
+- Global shortcuts provide the same actions without requiring pointer interaction. The window tracks the cursor even while it is ignored, so the capsule stays draggable and its buttons stay clickable only when the pointer is actually over it.
 
 ## Data flow
 

@@ -13,6 +13,8 @@ const DEFAULT_DATA = {
   periods: DEFAULT_PERIODS,
   settings: {
     reminderMinutes: 10,
+    alertSeconds: 10,
+    islandOpacity: 0.94,
     alwaysOnTop: true,
     launchAtLogin: true,
     shortcuts: DEFAULT_SHORTCUTS
@@ -145,6 +147,8 @@ function normalizeCourses(courses) {
 function normalizeSettings(value = {}) {
   return {
     reminderMinutes: clampInt(value.reminderMinutes, 0, 120, 10),
+    alertSeconds: clampInt(value.alertSeconds, 5, 30, 10),
+    islandOpacity: clampNumber(value.islandOpacity, 0.7, 1, 0.94),
     alwaysOnTop: value.alwaysOnTop !== false,
     launchAtLogin: value.launchAtLogin !== false,
     shortcuts: normalizeShortcuts(value.shortcuts)
@@ -170,6 +174,13 @@ function normalizeTime(value, fallback) {
 function clampInt(value, min, max, fallback) {
   const number = Number.parseInt(value, 10);
   return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+}
+
+function clampNumber(value, min, max, fallback) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, number)) * 100) / 100;
 }
 
 module.exports = { ScheduleStore, normalizeCourses, normalizeSettings };

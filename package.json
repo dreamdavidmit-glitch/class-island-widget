@@ -1,6 +1,6 @@
 {
   "name": "class-island-widget",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "离线课表识别与课程提醒 Windows 桌面组件",
   "main": "src/main/main.js",
   "author": "Class Island Widget Contributors",
@@ -10,7 +10,7 @@
     "prepare:ocr": "node scripts/prepare-ocr-assets.js",
     "dev": "npm run prepare:ocr && electron .",
     "start": "npm run dev",
-    "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js",
+    "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js && node scripts/verify-settings.js",
     "test:ocr": "node scripts/verify-ocr.js",
     "docs:screenshots": "electron scripts/capture-showcase.js",
     "build": "npm run prepare:ocr && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win portable",

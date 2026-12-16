@@ -25,7 +25,13 @@
           <div class="class-meta"><span id="classRoom">地点未填写</span><span id="classClock">--:-- — --:--</span></div>
         </div>
         <div class="alert-view no-drag">
-          <div class="alert-icon" aria-hidden="true"><span>♪</span></div>
+          <div class="alert-icon" aria-hidden="true">
+            <svg class="alert-ring" viewBox="0 0 52 52">
+              <circle class="alert-ring-track" cx="26" cy="26" r="24" />
+              <circle id="alertRingFill" class="alert-ring-fill" cx="26" cy="26" r="24" />
+            </svg>
+            <span class="alert-glyph">♪</span>
+          </div>
           <div class="alert-copy">
             <span id="alertEyebrow" class="alert-eyebrow">10 MINUTES · 课前提醒</span>
             <strong id="alertCourse">课程提醒</strong>
@@ -33,7 +39,6 @@
             <span id="alertNote" class="alert-note"></span>
           </div>
           <button id="alertOpenBtn" type="button">查看课表</button>
-          <div class="alert-life"><span id="alertLifeFill"></span></div>
         </div>
         <div class="peek-view no-drag">
           <div class="peek-copy">

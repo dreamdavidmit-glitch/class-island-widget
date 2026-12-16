@@ -215,9 +215,16 @@
             <div class="settings-block">
               <div class="block-label">提醒</div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>灵动岛双提醒</strong><small>课前 10 分钟和 5 分钟各展开 10 秒，并播放本地提示音</small></div>
+                <div class="setting-copy"><strong>灵动岛双提醒</strong><small>课前 10 分钟和 5 分钟各展开一次，并播放本地提示音</small></div>
                 <span class="value-pill">10 + 5 分钟</span>
               </div>
+              <label class="setting-row range-row">
+                <div class="setting-copy"><strong>灵动岛停留时间</strong><small>每条提醒展开多久后自动收起；鼠标悬停时倒计时暂停</small></div>
+                <div class="range-field">
+                  <input id="alertSeconds" type="range" min="5" max="30" step="1" value="10" />
+                  <span id="alertSecondsValue">10 秒</span>
+                </div>
+              </label>
               <label class="setting-row switch-row">
                 <div class="setting-copy"><strong>始终置顶</strong><small>让课程胶囊保持在其他窗口上方</small></div>
                 <input id="alwaysOnTop" type="checkbox" /><i aria-hidden="true"></i>
@@ -239,6 +246,17 @@
                 <div class="shortcut-row"><span>打开课表管理</span><button id="openScheduleShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+S</button></div>
                 <div class="shortcut-row"><span>添加课前备注</span><button id="addNoteShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+N</button></div>
               </div>
+            </div>
+
+            <div class="settings-block">
+              <div class="block-label">外观</div>
+              <label class="setting-row range-row">
+                <div class="setting-copy"><strong>灵动岛不透明度</strong><small>调低后桌面会从胶囊底色里透出来，范围 70%–100%</small></div>
+                <div class="range-field">
+                  <input id="islandOpacity" type="range" min="70" max="100" step="1" value="94" />
+                  <span id="islandOpacityValue">94%</span>
+                </div>
+              </label>
             </div>
 
             <div class="settings-actions">

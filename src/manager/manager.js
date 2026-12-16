@@ -33,7 +33,8 @@ const els = Object.fromEntries(
     "saveState", "scheduleSection", "notesSection", "settingsSection", "chooseImageBtn", "imagePreview",
     "dropIcon", "imageName", "recognizeBtn", "progressText", "progressFill", "courseCount", "courseRows", "emptyCourses",
     "warningBox", "addCourseBtn", "saveCoursesBtn", "rawDetails", "rawText", "noteDate", "noteCourse", "noteContent",
-    "addNoteBtn", "noteCount", "noteList", "alwaysOnTop", "launchAtLogin", "testNotificationBtn",
+    "addNoteBtn", "noteCount", "noteList", "alwaysOnTop", "launchAtLogin", "alertSeconds", "alertSecondsValue",
+    "islandOpacity", "islandOpacityValue", "testNotificationBtn",
     "saveSettingsBtn", "toggleWidgetShortcut", "openScheduleShortcut", "addNoteShortcut", "shortcutStatus", "toast"
   ].map((id) => [id, document.querySelector(`#${id}`)])
 );
@@ -354,6 +355,12 @@ function renderNotes() {
 function renderSettings() {
   els.alwaysOnTop.checked = appData.settings.alwaysOnTop;
   els.launchAtLogin.checked = appData.settings.launchAtLogin;
+  const alertSeconds = Math.min(30, Math.max(5, Number(appData.settings.alertSeconds) || 10));
+  els.alertSeconds.value = String(alertSeconds);
+  els.alertSecondsValue.textContent = `${alertSeconds} 秒`;
+  const opacityPercent = Math.min(100, Math.max(70, Math.round((Number(appData.settings.islandOpacity) || 0.94) * 100)));
+  els.islandOpacity.value = String(opacityPercent);
+  els.islandOpacityValue.textContent = `${opacityPercent}%`;
   shortcutDraft = { ...appData.settings.shortcuts };
   for (const [key, button] of Object.entries(shortcutButtons)) button.textContent = shortcutDraft[key];
 }
@@ -391,6 +398,8 @@ async function saveSettings() {
   appData = await window.classIsland.updateSettings({
     alwaysOnTop: els.alwaysOnTop.checked,
     launchAtLogin: els.launchAtLogin.checked,
+    alertSeconds: Number(els.alertSeconds.value),
+    islandOpacity: Number(els.islandOpacity.value) / 100,
     shortcuts: shortcutDraft
   });
   renderSettings();
@@ -408,6 +417,12 @@ els.saveCoursesBtn.addEventListener("click", saveCourses);
 els.noteDate.addEventListener("change", renderNoteCourseOptions);
 els.addNoteBtn.addEventListener("click", addNote);
 els.saveSettingsBtn.addEventListener("click", saveSettings);
+els.alertSeconds.addEventListener("input", () => {
+  els.alertSecondsValue.textContent = `${els.alertSeconds.value} 秒`;
+});
+els.islandOpacity.addEventListener("input", () => {
+  els.islandOpacityValue.textContent = `${els.islandOpacity.value}%`;
+});
 els.testNotificationBtn.addEventListener("click", () => {
   window.classIsland.testNotification();
   showToast("已展开测试灵动岛，请确认提示音和 10 秒自动收起。 ");
