@@ -11,53 +11,136 @@
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand">
-          <span class="brand-mark"><i></i><i></i><i></i></span>
-          <div><strong>Class Island</strong><span>课程提醒组件</span></div>
+          <img class="brand-icon" src="../../assets/app-icon.png" width="42" height="42" alt="" />
+          <div class="brand-copy"><strong>Class Island</strong><span>课表提醒 · 本地运行</span></div>
         </div>
-        <nav>
-          <button class="nav-button active" data-section="schedule" type="button"><span>▦</span>课表与识别</button>
-          <button class="nav-button" data-section="notes" type="button"><span>✦</span>课前备注</button>
-          <button class="nav-button" data-section="settings" type="button"><span>◉</span>提醒设置</button>
-        </nav>
-        <div class="privacy-card"><span class="privacy-dot"></span><div><strong>完全本地</strong><small>图片、识别和课表均不上传</small></div></div>
+
+        <div class="nav-group">
+          <span class="nav-label">工作台</span>
+          <nav>
+            <button class="nav-button active" data-section="schedule" type="button" aria-current="page">
+              <span class="nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/><path d="M8 14.5h2.5M13.5 14.5H16M8 17.5h2.5"/></svg>
+              </span>
+              <span class="nav-text">课表与识别</span>
+            </button>
+            <button class="nav-button" data-section="notes" type="button">
+              <span class="nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5"/><path d="M9 12.5h6M9 16h4"/></svg>
+              </span>
+              <span class="nav-text">课前备注</span>
+            </button>
+            <button class="nav-button" data-section="settings" type="button">
+              <span class="nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+              </span>
+              <span class="nav-text">提醒设置</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-tail">
+          <div class="next-card" aria-live="polite">
+            <div class="next-head"><i class="live-dot" aria-hidden="true"></i><span>NEXT · 下一节</span></div>
+            <strong id="nextClassName">还没有课程</strong>
+            <span id="nextClassMeta">导入课表后自动显示</span>
+          </div>
+          <div class="privacy-card">
+            <span class="privacy-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.2 3 7.2 7 9 4-1.8 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
+            </span>
+            <div><strong>完全本地运行</strong><span>图片、识别和课表均不上传</span></div>
+          </div>
+        </div>
       </aside>
 
       <main class="content">
         <header class="page-header">
-          <div><span class="kicker">SCHEDULE CONTROL</span><h1 id="pageTitle">课表与图片识别</h1></div>
-          <div id="saveState" class="save-state">已保存</div>
+          <div class="header-main">
+            <h1 id="pageTitle">课表与图片识别</h1>
+            <p class="page-subtitle" id="pageSubtitle">把课表截图，变成课桌上的静默提醒。</p>
+          </div>
+          <div class="header-side">
+            <span class="date-chip" id="todayChip">—</span>
+            <span id="saveState" class="save-state">已保存</span>
+          </div>
         </header>
 
         <section id="scheduleSection" class="section active">
           <div class="import-grid">
             <article class="glass-card import-card">
-              <div class="card-heading"><div><span class="step">01</span><h2>导入课表图片</h2></div><span class="local-badge">LOCAL OCR</span></div>
+              <div class="card-heading">
+                <div>
+                  <span class="step">01</span>
+                  <div class="heading-copy">
+                    <h2>导入课表图片</h2>
+                    <p>选择一张课表截图，识别只在本机进行</p>
+                  </div>
+                </div>
+                <span class="local-badge"><i aria-hidden="true"></i>本地 OCR</span>
+              </div>
               <button id="chooseImageBtn" class="drop-zone" type="button">
                 <img id="imagePreview" alt="课表预览" hidden />
-                <span id="dropIcon" class="drop-icon">＋</span>
+                <span id="dropIcon" class="drop-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V5.5M7.5 10 12 5.5 16.5 10"/><path d="M5 19.5h14"/></svg>
+                </span>
                 <strong id="imageName">选择 PNG / JPG 课表</strong>
                 <small>建议使用清晰横向原图，最大 30 MB</small>
+                <span class="drop-tags"><span>PNG</span><span>JPG</span><span>离线识别</span></span>
               </button>
               <div class="recognize-row">
                 <button id="recognizeBtn" class="primary-button" type="button" disabled>开始本地识别</button>
-                <div class="progress-wrap"><span id="progressText">等待选择图片</span><div class="progress-track"><i id="progressFill"></i></div></div>
+                <div class="progress-wrap">
+                  <span id="progressText">等待选择图片</span>
+                  <div class="progress-track"><i id="progressFill"></i></div>
+                </div>
               </div>
             </article>
 
             <article class="glass-card guide-card">
-              <div class="card-heading"><div><span class="step">02</span><h2>识别说明</h2></div></div>
-              <ol>
-                <li><span>1</span><div><strong>图片只在本机读取</strong><small>内置中文、英文 OCR 模型</small></div></li>
-                <li><span>2</span><div><strong>按星期与节次定位</strong><small>结合文字坐标还原课程单元格</small></div></li>
-                <li><span>3</span><div><strong>确认后才写入课表</strong><small>课程名、时间、教室均可修改</small></div></li>
+              <div class="card-heading">
+                <div>
+                  <span class="step">02</span>
+                  <div class="heading-copy">
+                    <h2>识别说明</h2>
+                    <p>三步，从图片到正式课表</p>
+                  </div>
+                </div>
+              </div>
+              <ol class="guide-steps">
+                <li>
+                  <span class="guide-index">1</span>
+                  <div><strong>图片只在本机读取</strong><small>内置中文、英文 OCR 模型</small></div>
+                </li>
+                <li>
+                  <span class="guide-index">2</span>
+                  <div><strong>按星期与节次定位</strong><small>结合文字坐标还原课程单元格</small></div>
+                </li>
+                <li>
+                  <span class="guide-index">3</span>
+                  <div><strong>确认后才写入课表</strong><small>课程名、时间、教室均可修改</small></div>
+                </li>
               </ol>
+              <div class="guide-foot">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+                无需联网，也没有账号
+              </div>
             </article>
           </div>
 
           <article class="glass-card table-card">
             <div class="card-heading table-heading">
-              <div><span class="step">03</span><h2>校对课程</h2><span id="courseCount" class="count-badge">0 节</span></div>
-              <div class="heading-actions"><button id="addCourseBtn" class="secondary-button" type="button">＋ 手动添加</button><button id="saveCoursesBtn" class="primary-button" type="button">保存正式课表</button></div>
+              <div>
+                <span class="step">03</span>
+                <div class="heading-copy">
+                  <h2>校对课程 <span id="courseCount" class="count-badge">0 节</span></h2>
+                  <p>识别结果只是候选，确认后才会写入正式课表</p>
+                </div>
+              </div>
+              <div class="heading-actions">
+                <button id="addCourseBtn" class="secondary-button" type="button">＋ 手动添加</button>
+                <button id="saveCoursesBtn" class="primary-button" type="button">保存正式课表</button>
+              </div>
             </div>
             <div id="warningBox" class="warning-box" hidden></div>
             <div class="table-wrap">
@@ -65,7 +148,13 @@
                 <thead><tr><th>星期</th><th>课程名称</th><th>开始</th><th>结束</th><th>教室</th><th>教师</th><th></th></tr></thead>
                 <tbody id="courseRows"></tbody>
               </table>
-              <div id="emptyCourses" class="empty-state">导入图片识别，或手动添加第一节课程。</div>
+              <div id="emptyCourses" class="empty-state">
+                <span class="empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/><path d="M12 13v4M10 15h4"/></svg>
+                </span>
+                <strong>还没有课程</strong>
+                <small>导入课表截图识别，或点「手动添加」写下第一节</small>
+              </div>
             </div>
             <details id="rawDetails" class="raw-details" hidden><summary>查看 OCR 原始文字</summary><pre id="rawText"></pre></details>
           </article>
@@ -74,15 +163,36 @@
         <section id="notesSection" class="section">
           <div class="notes-layout">
             <article class="glass-card note-editor">
-              <div class="card-heading"><div><span class="step">✦</span><h2>写一条课前备注</h2></div></div>
-              <p class="section-copy">默认日期是明天。到该课程提醒时间，备注会和课程通知一起弹出。</p>
-              <label>提醒日期<input id="noteDate" type="date" /></label>
-              <label>对应课程<select id="noteCourse"></select></label>
-              <label>要提醒我的内容<textarea id="noteContent" rows="5" maxlength="500" placeholder="例如：带实验报告、打印讲义、交数学作业……"></textarea></label>
+              <div class="card-heading">
+                <div>
+                  <span class="step step-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5"/><path d="M9 12.5h6M9 16h4"/></svg>
+                  </span>
+                  <div class="heading-copy">
+                    <h2>写一条课前备注</h2>
+                    <p>到点时，备注会跟着课程提醒一起弹出</p>
+                  </div>
+                </div>
+              </div>
+              <p class="section-copy">默认日期是明天。备注会随课程提醒一起弹出。</p>
+              <label class="field"><span>提醒日期</span><input id="noteDate" type="date" /></label>
+              <label class="field"><span>对应课程</span><select id="noteCourse"></select></label>
+              <label class="field"><span>要提醒我的内容</span><textarea id="noteContent" rows="5" maxlength="500" placeholder="例如：带实验报告、打印讲义、交数学作业……"></textarea></label>
               <button id="addNoteBtn" class="primary-button wide" type="button">加入这节课的提醒</button>
             </article>
             <article class="glass-card note-list-card">
-              <div class="card-heading"><div><span class="step">UP</span><h2>待提醒备注</h2></div><span id="noteCount" class="count-badge">0 条</span></div>
+              <div class="card-heading">
+                <div>
+                  <span class="step step-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+                  </span>
+                  <div class="heading-copy">
+                    <h2>待提醒备注</h2>
+                    <p>按日期排序，提醒后自动消失</p>
+                  </div>
+                </div>
+                <span id="noteCount" class="count-badge">0 条</span>
+              </div>
               <div id="noteList" class="note-list"></div>
             </article>
           </div>
@@ -90,17 +200,69 @@
 
         <section id="settingsSection" class="section">
           <article class="glass-card settings-card">
-            <div class="card-heading"><div><span class="step">SET</span><h2>提醒与桌面行为</h2></div></div>
-            <div class="setting-row"><div><strong>灵动岛双提醒</strong><small>课前 10 分钟和 5 分钟各展开 10 秒，并播放本地提示音</small></div><div class="inline-field"><span>10 + 5 分钟</span></div></div>
-            <div class="shortcut-settings">
-              <div class="shortcut-heading"><div><strong>全局键盘快捷键</strong><small>点击右侧按钮，然后按下新的组合键</small></div><span id="shortcutStatus" class="shortcut-status">正在检查</span></div>
-              <div class="shortcut-row"><span>显示或隐藏灵动岛</span><button id="toggleWidgetShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+I</button></div>
-              <div class="shortcut-row"><span>打开课表管理</span><button id="openScheduleShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+S</button></div>
-              <div class="shortcut-row"><span>添加课前备注</span><button id="addNoteShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+N</button></div>
+            <div class="card-heading">
+              <div>
+                <span class="step step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+                </span>
+                <div class="heading-copy">
+                  <h2>提醒与桌面行为</h2>
+                  <p>所有设置只保存在这台电脑上</p>
+                </div>
+              </div>
             </div>
-            <label class="setting-row switch-row"><div><strong>始终置顶</strong><small>让课程胶囊保持在其他窗口上方</small></div><input id="alwaysOnTop" type="checkbox" /><i></i></label>
-            <label class="setting-row switch-row"><div><strong>开机自动启动</strong><small>确保隐藏窗口时也不会错过课程提醒</small></div><input id="launchAtLogin" type="checkbox" /><i></i></label>
-            <div class="settings-actions"><button id="testNotificationBtn" class="secondary-button" type="button">测试灵动岛提醒</button><button id="saveSettingsBtn" class="primary-button" type="button">保存设置</button></div>
+
+            <div class="settings-block">
+              <div class="block-label">提醒</div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>灵动岛双提醒</strong><small>课前 10 分钟和 5 分钟各展开一次，并播放本地提示音</small></div>
+                <span class="value-pill">10 + 5 分钟</span>
+              </div>
+              <label class="setting-row range-row">
+                <div class="setting-copy"><strong>灵动岛停留时间</strong><small>每条提醒展开多久后自动收起；鼠标悬停时倒计时暂停</small></div>
+                <div class="range-field">
+                  <input id="alertSeconds" type="range" min="5" max="30" step="1" value="10" />
+                  <span id="alertSecondsValue">10 秒</span>
+                </div>
+              </label>
+              <label class="setting-row switch-row">
+                <div class="setting-copy"><strong>始终置顶</strong><small>让课程胶囊保持在其他窗口上方</small></div>
+                <input id="alwaysOnTop" type="checkbox" /><i aria-hidden="true"></i>
+              </label>
+              <label class="setting-row switch-row">
+                <div class="setting-copy"><strong>开机自动启动</strong><small>确保隐藏窗口时也不会错过课程提醒</small></div>
+                <input id="launchAtLogin" type="checkbox" /><i aria-hidden="true"></i>
+              </label>
+            </div>
+
+            <div class="settings-block">
+              <div class="block-label">快捷键</div>
+              <div class="shortcut-settings">
+                <div class="shortcut-heading">
+                  <div class="setting-copy"><strong>全局键盘快捷键</strong><small>点击右侧按钮，然后按下新的组合键</small></div>
+                  <span id="shortcutStatus" class="shortcut-status">正在检查</span>
+                </div>
+                <div class="shortcut-row"><span>显示或隐藏灵动岛</span><button id="toggleWidgetShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+I</button></div>
+                <div class="shortcut-row"><span>打开课表管理</span><button id="openScheduleShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+S</button></div>
+                <div class="shortcut-row"><span>添加课前备注</span><button id="addNoteShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+N</button></div>
+              </div>
+            </div>
+
+            <div class="settings-block">
+              <div class="block-label">外观</div>
+              <label class="setting-row range-row">
+                <div class="setting-copy"><strong>灵动岛不透明度</strong><small>调低后桌面会从胶囊底色里透出来，范围 70%–100%</small></div>
+                <div class="range-field">
+                  <input id="islandOpacity" type="range" min="70" max="100" step="1" value="94" />
+                  <span id="islandOpacityValue">94%</span>
+                </div>
+              </label>
+            </div>
+
+            <div class="settings-actions">
+              <button id="testNotificationBtn" class="secondary-button" type="button">测试灵动岛提醒</button>
+              <button id="saveSettingsBtn" class="primary-button" type="button">保存设置</button>
+            </div>
           </article>
         </section>
       </main>

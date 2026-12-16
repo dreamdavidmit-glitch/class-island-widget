@@ -8,12 +8,19 @@ const { OcrService } = require("./ocr-service");
 
 const APP_ICON = path.join(__dirname, "../../assets/app-icon.png");
 const TRAY_ICON = path.join(__dirname, "../../assets/tray-icon.png");
-const WIDGET_SIZES = {
-  idle: { width: 206, height: 44 },
-  class: { width: 452, height: 78 },
-  alert: { width: 520, height: 132 },
-  peek: { width: 486, height: 126 }
+const WIDGET_PADDING = 24;
+const WIDGET_CONTENT = {
+  idle: { width: 224, height: 44 },
+  class: { width: 468, height: 78 },
+  alert: { width: 544, height: 146 },
+  peek: { width: 512, height: 128 }
 };
+const WIDGET_SIZES = Object.fromEntries(
+  Object.entries(WIDGET_CONTENT).map(([mode, size]) => [
+    mode,
+    { width: size.width + WIDGET_PADDING * 2, height: size.height + WIDGET_PADDING * 2 }
+  ])
+);
 
 let widgetWindow;
 let managerWindow;
@@ -24,6 +31,9 @@ let ocr;
 let isQuitting = false;
 let widgetMode = "idle";
 let widgetResizeTimer = null;
+let widgetTracker = null;
+let widgetHovering = false;
+let widgetIgnoringMouse = null;
 let shortcutStatus = {};
 
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
@@ -87,15 +97,43 @@ function createWidgetWindow() {
     }
   });
   widgetWindow.setHasShadow(false);
+  widgetIgnoringMouse = null;
+  widgetHovering = false;
   widgetWindow.once("ready-to-show", () => {
     placeWidget();
+    widgetWindow.setIgnoreMouseEvents(true);
     if (!process.argv.includes("--hidden-start")) widgetWindow.showInactive();
   });
   widgetWindow.on("closed", () => {
     widgetWindow = null;
   });
   widgetWindow.loadFile(path.join(__dirname, "../renderer/index.html"));
+  if (!widgetTracker) widgetTracker = setInterval(refreshWidgetHover, 60);
   return widgetWindow;
+}
+
+function refreshWidgetHover() {
+  if (!widgetWindow || widgetWindow.isDestroyed()) return;
+  const bounds = widgetWindow.getBounds();
+  const size = WIDGET_SIZES[widgetMode] || WIDGET_SIZES.idle;
+  const contentWidth = size.width - WIDGET_PADDING * 2;
+  const contentHeight = size.height - WIDGET_PADDING * 2;
+  let inside = false;
+  if (widgetWindow.isVisible()) {
+    const point = screen.getCursorScreenPoint();
+    inside =
+      Math.abs(point.x - (bounds.x + bounds.width / 2)) <= contentWidth / 2 &&
+      Math.abs(point.y - (bounds.y + bounds.height / 2)) <= contentHeight / 2;
+  }
+  if (inside !== widgetHovering) {
+    widgetHovering = inside;
+    if (!widgetWindow.webContents.isDestroyed()) widgetWindow.webContents.send("widget:hover", widgetHovering);
+  }
+  const shouldIgnore = !inside;
+  if (shouldIgnore !== widgetIgnoringMouse) {
+    widgetIgnoringMouse = shouldIgnore;
+    widgetWindow.setIgnoreMouseEvents(shouldIgnore);
+  }
 }
 
 function createManagerWindow(section = "schedule") {
@@ -277,7 +315,7 @@ function setWidgetMode(mode) {
   };
   widgetMode = next;
   const shrinking = size.width < bounds.width || size.height < bounds.height;
-  if (shrinking) widgetResizeTimer = setTimeout(applySize, 260);
+  if (shrinking) widgetResizeTimer = setTimeout(applySize, 300);
   else applySize();
   return widgetMode;
 }
@@ -288,7 +326,9 @@ function placeWidget() {
   const size = WIDGET_SIZES[widgetMode] || WIDGET_SIZES.idle;
   widgetWindow.setBounds({
     x: display.workArea.x + Math.round((display.workArea.width - size.width) / 2),
-    y: display.workArea.y,
+    // Keep the visible capsule flush with the top edge; the padding around
+    // the content simply extends above the work area.
+    y: display.workArea.y - WIDGET_PADDING,
     width: size.width,
     height: size.height
   });
@@ -329,7 +369,11 @@ app.on("before-quit", () => {
   isQuitting = true;
 });
 
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  if (widgetTracker) clearInterval(widgetTracker);
+  widgetTracker = null;
+  globalShortcut.unregisterAll();
+});
 
 app.on("window-all-closed", () => {
   // 课程提醒依赖托盘后台常驻；只有托盘“退出”才终止。

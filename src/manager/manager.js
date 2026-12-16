@@ -1,12 +1,40 @@
 const DAY_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-const SECTION_TITLES = { schedule: "课表与图片识别", notes: "课前备注", settings: "提醒设置" };
+const SECTION_META = {
+  schedule: {
+    title: "课表与图片识别",
+    subtitle: "把课表截图，变成课桌上的静默提醒。"
+  },
+  notes: {
+    title: "课前备注",
+    subtitle: "给某一天的某节课留一句话，到点跟着提醒一起出现。"
+  },
+  settings: {
+    title: "提醒设置",
+    subtitle: "提醒节奏、全局快捷键与桌面行为，都在这里。"
+  }
+};
+const FIELD_LABELS = {
+  dayOfWeek: "星期",
+  name: "课程名称",
+  startTime: "开始时间",
+  endTime: "结束时间",
+  room: "教室",
+  teacher: "教师"
+};
+const FIELD_PLACEHOLDERS = {
+  name: "课程名称",
+  room: "如 Room 306",
+  teacher: "教师"
+};
 
 const els = Object.fromEntries(
   [
-    "pageTitle", "saveState", "scheduleSection", "notesSection", "settingsSection", "chooseImageBtn", "imagePreview",
+    "pageTitle", "pageSubtitle", "todayChip", "nextClassName", "nextClassMeta",
+    "saveState", "scheduleSection", "notesSection", "settingsSection", "chooseImageBtn", "imagePreview",
     "dropIcon", "imageName", "recognizeBtn", "progressText", "progressFill", "courseCount", "courseRows", "emptyCourses",
     "warningBox", "addCourseBtn", "saveCoursesBtn", "rawDetails", "rawText", "noteDate", "noteCourse", "noteContent",
-    "addNoteBtn", "noteCount", "noteList", "alwaysOnTop", "launchAtLogin", "testNotificationBtn",
+    "addNoteBtn", "noteCount", "noteList", "alwaysOnTop", "launchAtLogin", "alertSeconds", "alertSecondsValue",
+    "islandOpacity", "islandOpacityValue", "testNotificationBtn",
     "saveSettingsBtn", "toggleWidgetShortcut", "openScheduleShortcut", "addNoteShortcut", "shortcutStatus", "toast"
   ].map((id) => [id, document.querySelector(`#${id}`)])
 );
@@ -54,12 +82,68 @@ function setDirty(value) {
 }
 
 function switchSection(section) {
-  const safe = SECTION_TITLES[section] ? section : "schedule";
-  document.querySelectorAll(".nav-button").forEach((button) => button.classList.toggle("active", button.dataset.section === safe));
+  const safe = SECTION_META[section] ? section : "schedule";
+  document.querySelectorAll(".nav-button").forEach((button) => {
+    const active = button.dataset.section === safe;
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
   document.querySelectorAll(".section").forEach((item) => item.classList.remove("active"));
   document.querySelector(`#${safe}Section`).classList.add("active");
-  els.pageTitle.textContent = SECTION_TITLES[safe];
+  els.pageTitle.textContent = SECTION_META[safe].title;
+  els.pageSubtitle.textContent = SECTION_META[safe].subtitle;
   if (safe === "notes") renderNoteCourseOptions();
+}
+
+function renderTodayChip() {
+  const now = new Date();
+  els.todayChip.textContent = `${now.getMonth() + 1}月${now.getDate()}日 · ${DAY_NAMES[now.getDay()]}`;
+}
+
+function parseOnDate(date, time) {
+  const [hour, minute] = String(time || "").split(":").map(Number);
+  const result = new Date(date);
+  result.setHours(Number.isFinite(hour) ? hour : 0, Number.isFinite(minute) ? minute : 0, 0, 0);
+  return result;
+}
+
+function findNextCourse(now = new Date()) {
+  if (!appData?.courses?.length) return null;
+  for (let offset = 0; offset < 8; offset += 1) {
+    const date = new Date(now);
+    date.setDate(date.getDate() + offset);
+    const dayCourses = appData.courses
+      .filter((course) => course.dayOfWeek === date.getDay())
+      .map((course) => ({
+        course,
+        start: parseOnDate(date, course.startTime),
+        end: parseOnDate(date, course.endTime)
+      }))
+      .sort((a, b) => a.start - b.start);
+    for (const item of dayCourses) {
+      if (offset === 0 && now >= item.start && now < item.end) return { ...item, offset, current: true };
+      if (item.start > now) return { ...item, offset, current: false };
+    }
+  }
+  return null;
+}
+
+function renderNextClass() {
+  const next = findNextCourse();
+  if (!next) {
+    const hasCourses = Boolean(appData?.courses?.length);
+    els.nextClassName.textContent = hasCourses ? "本周课程已结束" : "还没有课程";
+    els.nextClassMeta.textContent = hasCourses ? "新的一周会自动继续提醒" : "导入课表后自动显示";
+    return;
+  }
+  const { course, offset, current } = next;
+  const day = offset === 0 ? "今天" : offset === 1 ? "明天" : `${offset} 天后`;
+  const room = course.room || "地点未填写";
+  els.nextClassName.textContent = course.name || "未命名课程";
+  els.nextClassMeta.textContent = current
+    ? `上课中 · ${room} · ${course.endTime} 结束`
+    : `${day} ${course.startTime} · ${room}`;
 }
 
 function makeInput(value, type = "text") {
@@ -108,6 +192,8 @@ function renderCourses() {
 
 function appendCell(row, control, transform, field, index) {
   const cell = document.createElement("td");
+  control.setAttribute("aria-label", `${FIELD_LABELS[field] || field} 第 ${index + 1} 行`);
+  if (control.tagName === "INPUT" && FIELD_PLACEHOLDERS[field]) control.placeholder = FIELD_PLACEHOLDERS[field];
   control.addEventListener("input", () => {
     draftCourses[index][field] = transform(control.value);
     setDirty(true);
@@ -142,6 +228,7 @@ async function saveCourses() {
   setDirty(false);
   renderCourses();
   renderNotes();
+  renderNextClass();
   showToast("正式课表已保存，悬浮组件已同步。 ");
 }
 
@@ -234,7 +321,7 @@ function renderNotes() {
   if (!notes.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = "还没有待提醒备注。 ";
+    empty.innerHTML = '<span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5"/><path d="M9 12.5h6M9 16h4"/></svg></span><strong>还没有待提醒备注</strong><small>给明天的课写一条，提醒时会一起弹出</small>';
     els.noteList.append(empty);
     return;
   }
@@ -268,6 +355,12 @@ function renderNotes() {
 function renderSettings() {
   els.alwaysOnTop.checked = appData.settings.alwaysOnTop;
   els.launchAtLogin.checked = appData.settings.launchAtLogin;
+  const alertSeconds = Math.min(30, Math.max(5, Number(appData.settings.alertSeconds) || 10));
+  els.alertSeconds.value = String(alertSeconds);
+  els.alertSecondsValue.textContent = `${alertSeconds} 秒`;
+  const opacityPercent = Math.min(100, Math.max(70, Math.round((Number(appData.settings.islandOpacity) || 0.94) * 100)));
+  els.islandOpacity.value = String(opacityPercent);
+  els.islandOpacityValue.textContent = `${opacityPercent}%`;
   shortcutDraft = { ...appData.settings.shortcuts };
   for (const [key, button] of Object.entries(shortcutButtons)) button.textContent = shortcutDraft[key];
 }
@@ -305,6 +398,8 @@ async function saveSettings() {
   appData = await window.classIsland.updateSettings({
     alwaysOnTop: els.alwaysOnTop.checked,
     launchAtLogin: els.launchAtLogin.checked,
+    alertSeconds: Number(els.alertSeconds.value),
+    islandOpacity: Number(els.islandOpacity.value) / 100,
     shortcuts: shortcutDraft
   });
   renderSettings();
@@ -322,6 +417,12 @@ els.saveCoursesBtn.addEventListener("click", saveCourses);
 els.noteDate.addEventListener("change", renderNoteCourseOptions);
 els.addNoteBtn.addEventListener("click", addNote);
 els.saveSettingsBtn.addEventListener("click", saveSettings);
+els.alertSeconds.addEventListener("input", () => {
+  els.alertSecondsValue.textContent = `${els.alertSeconds.value} 秒`;
+});
+els.islandOpacity.addEventListener("input", () => {
+  els.islandOpacityValue.textContent = `${els.islandOpacity.value}%`;
+});
 els.testNotificationBtn.addEventListener("click", () => {
   window.classIsland.testNotification();
   showToast("已展开测试灵动岛，请确认提示音和 10 秒自动收起。 ");
@@ -362,10 +463,14 @@ window.classIsland.onDataChanged((data) => {
   renderNoteCourseOptions();
   renderNotes();
   renderSettings();
+  renderNextClass();
   window.classIsland.getShortcutStatus().then(renderShortcutStatus);
 });
 
 els.noteDate.value = tomorrowKey();
+renderTodayChip();
+renderNextClass();
+setInterval(renderTodayChip, 60_000);
 window.classIsland.getData().then((data) => {
   appData = data;
   draftCourses = data.courses.map((course) => ({ ...course }));
@@ -373,4 +478,6 @@ window.classIsland.getData().then((data) => {
   renderNoteCourseOptions();
   renderNotes();
   renderSettings();
+  renderNextClass();
+  window.classIsland.getShortcutStatus().then(renderShortcutStatus);
 });

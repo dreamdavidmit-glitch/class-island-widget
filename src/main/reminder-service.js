@@ -14,7 +14,7 @@ class ReminderService extends EventEmitter {
   start() {
     this.stop();
     this.checkNow().catch(console.error);
-    this.timer = setInterval(() => this.checkNow().catch(console.error), 15_000);
+    this.timer = setInterval(() => this.checkNow().catch(console.error), 5_000);
   }
 
   stop() {
@@ -27,12 +27,13 @@ class ReminderService extends EventEmitter {
     this.checking = true;
     try {
       const data = this.store.snapshot();
+      const durationMs = Math.round(Number(data.settings.alertSeconds) * 1000) || 10_000;
       for (const alert of getDueCourseAlerts(data, now)) {
         if (this.store.wasDelivered(alert.key)) continue;
         const notes = this.store.getNotesFor(alert.course.id, alert.dateKey);
         this.showCourseNotification(alert.course, alert.start, alert.minutes, notes);
         await this.store.markDelivered(alert.key, alert.minutes === 5 ? notes : []);
-        this.emit("alert", { ...alert, notes, durationMs: 10_000 });
+        this.emit("alert", { ...alert, notes, durationMs });
       }
     } finally {
       this.checking = false;
@@ -56,6 +57,8 @@ class ReminderService extends EventEmitter {
 
   showTest() {
     const start = new Date(Date.now() + 10 * 60_000);
+    const data = this.store.snapshot();
+    const seconds = Math.max(5, Math.min(30, Number(data.settings.alertSeconds) || 10));
     const alert = {
       key: `test:${Date.now()}`,
       course: { id: "test", name: "课程提醒测试", room: "教学楼 101", startTime: start.toTimeString().slice(0, 5) },
@@ -63,11 +66,11 @@ class ReminderService extends EventEmitter {
       dateKey: "test",
       minutes: 10,
       notes: [{ content: "这是课前备注的显示位置" }],
-      durationMs: 10_000
+      durationMs: seconds * 1000
     };
     new Notification({
       title: "课程提醒测试成功",
-      body: "灵动岛将展开 10 秒，并播放本地提示音。",
+      body: `灵动岛将展开 ${seconds} 秒，悬停时暂停倒计时，并播放本地提示音。`,
       icon: this.icon,
       silent: true
     }).show();

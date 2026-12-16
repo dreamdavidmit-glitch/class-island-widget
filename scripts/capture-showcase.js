@@ -32,7 +32,7 @@ async function capture(name, file, width, height, backgroundColor) {
   window.showInactive();
   await window.webContents.insertCSS("*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }");
   if (name === "alert") {
-    await window.webContents.executeJavaScript("window.classIsland.showcaseAlert(); document.querySelector('.class-view').remove(); document.querySelector('.idle-view').remove(); document.querySelector('.peek-view').remove(); document.querySelector('.alert-view').style.cssText='opacity:1!important;pointer-events:auto!important;transform:none!important'; document.querySelector('.island').style.cssText='width:512px!important;height:128px!important'");
+    await window.webContents.executeJavaScript("window.classIsland.showcaseAlert(); document.querySelector('.class-view').remove(); document.querySelector('.idle-view').remove(); document.querySelector('.peek-view').remove(); document.querySelector('.alert-view').style.cssText='opacity:1!important;pointer-events:auto!important;transform:none!important'; document.querySelector('.island').style.cssText='width:544px!important;height:146px!important;border-radius:30px!important'");
   }
   await wait(name === "manager" ? 900 : 650);
   window.webContents.invalidate();
@@ -46,9 +46,9 @@ async function capture(name, file, width, height, backgroundColor) {
 
 app.whenReady().then(async () => {
   await fs.mkdir(outputDir, { recursive: true });
-  await capture("alert", "src/renderer/index.html", 520, 132, "#151720");
-  await capture("class-progress", "src/renderer/index.html", 452, 78, "#151720");
-  await capture("manager", "src/manager/index.html", 1080, 780, "#0d0f14");
+  await capture("alert", "src/renderer/index.html", 592, 194, "#f3f1ec");
+  await capture("class-progress", "src/renderer/index.html", 516, 126, "#f3f1ec");
+  await capture("manager", "src/manager/index.html", 1080, 780, "#f3f1ec");
   app.quit();
 }).catch((error) => {
   console.error(error);

@@ -24,5 +24,6 @@ contextBridge.exposeInMainWorld("classIsland", {
   onOcrProgress: (callback) => on("ocr:progress", callback),
   onManagerSection: (callback) => on("manager:section", callback),
   onWidgetAlert: (callback) => on("widget:alert", callback),
+  onWidgetHover: (callback) => on("widget:hover", callback),
   onShortcutStatus: (callback) => on("shortcuts:status", callback)
 });
