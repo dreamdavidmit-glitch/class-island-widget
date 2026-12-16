@@ -2,17 +2,14 @@ const DAY_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "
 const SECTION_META = {
   schedule: {
     title: "课表与图片识别",
-    kicker: "SCHEDULE CONTROL",
     subtitle: "把课表截图，变成课桌上的静默提醒。"
   },
   notes: {
     title: "课前备注",
-    kicker: "CLASS NOTES",
     subtitle: "给某一天的某节课留一句话，到点跟着提醒一起出现。"
   },
   settings: {
     title: "提醒设置",
-    kicker: "PREFERENCES",
     subtitle: "提醒节奏、全局快捷键与桌面行为，都在这里。"
   }
 };
@@ -32,7 +29,7 @@ const FIELD_PLACEHOLDERS = {
 
 const els = Object.fromEntries(
   [
-    "pageTitle", "pageKicker", "pageSubtitle", "todayChip", "nextClassName", "nextClassMeta",
+    "pageTitle", "pageSubtitle", "todayChip", "nextClassName", "nextClassMeta",
     "saveState", "scheduleSection", "notesSection", "settingsSection", "chooseImageBtn", "imagePreview",
     "dropIcon", "imageName", "recognizeBtn", "progressText", "progressFill", "courseCount", "courseRows", "emptyCourses",
     "warningBox", "addCourseBtn", "saveCoursesBtn", "rawDetails", "rawText", "noteDate", "noteCourse", "noteContent",
@@ -94,7 +91,6 @@ function switchSection(section) {
   document.querySelectorAll(".section").forEach((item) => item.classList.remove("active"));
   document.querySelector(`#${safe}Section`).classList.add("active");
   els.pageTitle.textContent = SECTION_META[safe].title;
-  els.pageKicker.textContent = SECTION_META[safe].kicker;
   els.pageSubtitle.textContent = SECTION_META[safe].subtitle;
   if (safe === "notes") renderNoteCourseOptions();
 }

@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="manager.css" />
   </head>
   <body>
-    <div class="scene-bg" aria-hidden="true"><span class="glow glow-a"></span><span class="glow glow-b"></span></div>
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand">
@@ -58,7 +57,6 @@
       <main class="content">
         <header class="page-header">
           <div class="header-main">
-            <span class="kicker" id="pageKicker">SCHEDULE CONTROL</span>
             <h1 id="pageTitle">课表与图片识别</h1>
             <p class="page-subtitle" id="pageSubtitle">把课表截图，变成课桌上的静默提醒。</p>
           </div>
@@ -79,7 +77,7 @@
                     <p>选择一张课表截图，识别只在本机进行</p>
                   </div>
                 </div>
-                <span class="local-badge"><i aria-hidden="true"></i>LOCAL OCR</span>
+                <span class="local-badge"><i aria-hidden="true"></i>本地 OCR</span>
               </div>
               <button id="chooseImageBtn" class="drop-zone" type="button">
                 <img id="imagePreview" alt="课表预览" hidden />
@@ -167,14 +165,16 @@
             <article class="glass-card note-editor">
               <div class="card-heading">
                 <div>
-                  <span class="step">✦</span>
+                  <span class="step step-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5"/><path d="M9 12.5h6M9 16h4"/></svg>
+                  </span>
                   <div class="heading-copy">
                     <h2>写一条课前备注</h2>
                     <p>到点时，备注会跟着课程提醒一起弹出</p>
                   </div>
                 </div>
               </div>
-              <p class="section-copy">默认日期是明天。到该课程提醒时间，备注会和课程通知一起弹出。</p>
+              <p class="section-copy">默认日期是明天。备注会随课程提醒一起弹出。</p>
               <label class="field"><span>提醒日期</span><input id="noteDate" type="date" /></label>
               <label class="field"><span>对应课程</span><select id="noteCourse"></select></label>
               <label class="field"><span>要提醒我的内容</span><textarea id="noteContent" rows="5" maxlength="500" placeholder="例如：带实验报告、打印讲义、交数学作业……"></textarea></label>
@@ -183,7 +183,9 @@
             <article class="glass-card note-list-card">
               <div class="card-heading">
                 <div>
-                  <span class="step">UP</span>
+                  <span class="step step-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+                  </span>
                   <div class="heading-copy">
                     <h2>待提醒备注</h2>
                     <p>按日期排序，提醒后自动消失</p>
@@ -200,7 +202,9 @@
           <article class="glass-card settings-card">
             <div class="card-heading">
               <div>
-                <span class="step">SET</span>
+                <span class="step step-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+                </span>
                 <div class="heading-copy">
                   <h2>提醒与桌面行为</h2>
                   <p>所有设置只保存在这台电脑上</p>
