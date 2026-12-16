@@ -21,6 +21,7 @@ A large visual and interaction update. Data format and IPC surface stay compatib
 - Configurable capsule opacity (`islandOpacity`, default 0.94) applied to the background only.
 - Configurable alert dwell time (`alertSeconds`, default 10s).
 - Transparent padding around the capsule is click-through: the main process tracks the cursor against the current content rect and toggles `setIgnoreMouseEvents`.
+- Window padding raised to 24px and the capsule shadow tightened so the transparent window no longer clips the shadow into a faint dark rectangle.
 - Reminder polling runs every 5 seconds instead of 15 so alerts land closer to the exact 10/5 minute marks.
 
 ### Tests

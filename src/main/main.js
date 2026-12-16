@@ -8,7 +8,7 @@ const { OcrService } = require("./ocr-service");
 
 const APP_ICON = path.join(__dirname, "../../assets/app-icon.png");
 const TRAY_ICON = path.join(__dirname, "../../assets/tray-icon.png");
-const WIDGET_PADDING = 20;
+const WIDGET_PADDING = 24;
 const WIDGET_CONTENT = {
   idle: { width: 224, height: 44 },
   class: { width: 468, height: 78 },
@@ -326,8 +326,8 @@ function placeWidget() {
   const size = WIDGET_SIZES[widgetMode] || WIDGET_SIZES.idle;
   widgetWindow.setBounds({
     x: display.workArea.x + Math.round((display.workArea.width - size.width) / 2),
-    // Keep the visible capsule flush with the top edge; the 20px padding
-    // around the content simply extends above the work area.
+    // Keep the visible capsule flush with the top edge; the padding around
+    // the content simply extends above the work area.
     y: display.workArea.y - WIDGET_PADDING,
     width: size.width,
     height: size.height
