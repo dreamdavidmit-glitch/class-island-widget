@@ -24,6 +24,15 @@ The Electron window dimensions live in `WIDGET_SIZES` inside `src/main/main.js`.
 - Violet identifies ready or completed states and connects the island to the manager window.
 - Motion lasts only long enough to explain state change. Reduced-motion preferences disable decorative animation.
 
+### Manager window
+
+- One ink ground, one red-to-violet accent family, and a monospace voice for technical metadata.
+- A 236px sidebar holds the brand mark, the three sections, a live **NEXT** card driven by the confirmed schedule, and the local-only privacy card.
+- Cards share a 22px radius and a consistent 22–24px padding rhythm; section headings always carry a step chip, a short description, and one primary action.
+- Inputs, selects, switches, and shortcut recorders all have explicit hover and focus-visible states. Empty states name the next action instead of leaving a blank area.
+- The table keeps a sticky header, inline-editable rows, and a row-level remove action so OCR corrections never require leaving the page.
+- Section switches use a short translate/fade; reduced-motion preferences collapse it. The island's four states remain driven only by `data-mode` and `data-tone`.
+
 ## Interaction
 
 - Hovering an idle island opens the peek state.
