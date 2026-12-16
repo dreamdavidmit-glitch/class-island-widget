@@ -37,7 +37,7 @@ The interface is split into two deliberate halves: a paper-light workspace and a
 
 ## Interaction
 
-- Hovering an idle island for 110ms opens the peek state; leaving it collapses back to the correct idle or in-class state after 220ms. The hover intent delay keeps a passer-by cursor from popping the panel.
+- Hovering an idle or in-class island for 110ms opens the peek state; leaving it collapses back to the correct idle or in-class state after 220ms, and the in-class progress cannot override an open peek. The hover intent delay keeps a passer-by cursor from popping the panel.
 - A reminder temporarily owns the island: it expands with a spring, plays the local chime, and keeps a circular ring around the icon depleting over the configured `alertSeconds`. The countdown pauses while the pointer is over the capsule and resumes when it leaves.
 - Clicking **查看课表** opens schedule management and dismisses the alert immediately. Double-clicking the island opens schedule management from any state.
 - Reminder checks run every 5 seconds, so the 10/5 minute alerts land within a few seconds of their exact marks.

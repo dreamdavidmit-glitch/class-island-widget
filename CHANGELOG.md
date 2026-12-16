@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1 — 2026-12-16
+
+### Dynamic Island
+
+- Peek now also opens while a class is in progress: hovering the in-class capsule after the 110ms intent delay shows the NOW card with 明日备注 / 课表管理, and the per-second progress refresh no longer overrides an open peek.
+- Leaving the capsule collapses back to the live class progress after 220ms.
+
 ## 2.0.0 — 2026-12-16
 
 A large visual and interaction update. Data format and IPC surface stay compatible with 1.x.

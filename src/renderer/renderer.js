@@ -112,7 +112,7 @@ function render() {
     els.classRoom.textContent = room;
     els.classClock.textContent = `${course.startTime} — ${course.endTime}`;
     els.widget.dataset.tone = "current";
-    if (!alertActive && visualMode !== "class") changeMode("class");
+    if (!alertActive && visualMode !== "class" && visualMode !== "peek") changeMode("class");
   } else {
     const minutes = Math.ceil((start - now) / 60_000);
     els.widget.dataset.tone = minutes <= 5 ? "urgent" : minutes <= 10 ? "soon" : "calm";
@@ -214,10 +214,10 @@ function handleHover(next) {
     return;
   }
   if (hovered) {
-    if (visualMode === "idle") {
+    if (visualMode === "idle" || visualMode === "class") {
       hoverIntentTimer = setTimeout(() => {
         hoverIntentTimer = null;
-        if (hovered && !alertState && visualMode === "idle") changeMode("peek");
+        if (hovered && !alertState && (visualMode === "idle" || visualMode === "class")) changeMode("peek");
       }, 110);
     }
   } else if (visualMode === "peek") {
