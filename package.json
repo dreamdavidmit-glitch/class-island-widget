@@ -1,6 +1,6 @@
 {
   "name": "class-island-widget",
-  "version": "2.0.1",
+  "version": "3.0.0",
   "description": "离线课表识别与课程提醒 Windows 桌面组件",
   "main": "src/main/main.js",
   "author": "Class Island Widget Contributors",
@@ -27,6 +27,7 @@
       "assets/app-icon.png",
       "assets/tray-icon.png",
       "assets/sounds/**/*",
+      "assets/fonts/**/*",
       "package.json",
       "node_modules/tesseract.js/**/*",
       "node_modules/tesseract.js-core/**/*"

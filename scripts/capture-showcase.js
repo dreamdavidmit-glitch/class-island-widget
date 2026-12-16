@@ -46,11 +46,12 @@ async function capture(name, file, width, height, backgroundColor) {
 
 app.whenReady().then(async () => {
   await fs.mkdir(outputDir, { recursive: true });
-  await capture("alert", "src/renderer/index.html", 592, 194, "#f3f1ec");
-  await capture("class-progress", "src/renderer/index.html", 516, 126, "#f3f1ec");
-  await capture("manager", "src/manager/index.html", 1080, 780, "#f3f1ec");
+  await capture("alert", "src/renderer/index.html", 592, 194, "#eef1f6");
+  await capture("class-progress", "src/renderer/index.html", 516, 126, "#eef1f6");
+  await capture("manager", "src/manager/index.html", 1080, 780, "#eef1f6");
   app.quit();
 }).catch((error) => {
   console.error(error);
   app.exit(1);
 });
+

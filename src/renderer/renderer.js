@@ -1,6 +1,6 @@
 const els = Object.fromEntries(
   [
-    "widget", "island", "statusDot", "miniTitle", "miniTime", "activeCourse", "classRemaining",
+    "widget", "island", "miniTitle", "miniTime", "activeCourse", "classRemaining",
     "classTrackFill", "classRoom", "classClock", "alertEyebrow", "alertCourse", "alertMeta",
     "alertNote", "alertRingFill", "alertOpenBtn", "peekEyebrow", "peekCourse", "peekMeta",
     "noteBtn", "manageBtn", "hideBtn", "alertSound"

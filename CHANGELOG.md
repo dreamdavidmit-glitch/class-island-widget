@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.0 — 2026-12-16
+
+### Apple-inspired Liquid Glass redesign
+
+- Manager window rebuilt as a frosted light "Liquid Glass" workspace: translucent cards with 28px backdrop blur, 22px radii, hairline borders, system blue `#007aff` accents, iOS-style green switches, and a macOS-style sidebar with a translucent active pill.
+- Bundled Noto Sans SC variable font (`assets/fonts/NotoSansSC-VF.ttf`) for consistent Chinese typography; SF Pro / Segoe UI Variable for Latin and SF Mono / Cascadia Mono for shortcuts.
+- New blue gradient squircle app and tray icon with three white bars (`scripts/generate-icons.py`); the mark now also appears in the island's idle state and inside the alert countdown ring.
+- Island visual polish: black glass capsule with a top specular highlight, app-icon idle and alert icons, white countdown ring, Apple system palette (`#0a84ff`, `#64d2ff`, `#ff9f0a`, `#ff453a`, `#30d158`), refined weights and tracking, and a 340ms Apple-style morph.
+- Manager window background updated to `#eef1f6`; documentation screenshots regenerated for the new visual language.
+
 ## 2.0.1 — 2026-12-16
 
 ### Dynamic Island

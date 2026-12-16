@@ -151,7 +151,7 @@ function createManagerWindow(section = "schedule") {
     show: false,
     autoHideMenuBar: true,
     title: "Class Island · 课表管理",
-    backgroundColor: "#0d0f14",
+    backgroundColor: "#eef1f6",
     icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -315,7 +315,7 @@ function setWidgetMode(mode) {
   };
   widgetMode = next;
   const shrinking = size.width < bounds.width || size.height < bounds.height;
-  if (shrinking) widgetResizeTimer = setTimeout(applySize, 300);
+  if (shrinking) widgetResizeTimer = setTimeout(applySize, 360);
   else applySize();
   return widgetMode;
 }
