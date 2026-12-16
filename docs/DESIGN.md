@@ -13,7 +13,7 @@ The island should answer the next time-sensitive question without becoming anoth
 | Alert | 544 × 146 | 10/5 minute warning, room, note, and a circular countdown ring around the alert icon |
 | In class | 468 × 78 | Course, room, remaining time, and live progress |
 
-The island is a floating capsule centered under the top edge (about 24px clearance). `WIDGET_CONTENT` in `src/main/main.js` holds the content sizes; the Electron window adds `WIDGET_PADDING` (20px) on every side for shadow and breathing room, and `WIDGET_SIZES` is derived from those two. Matching content sizes, radii, and morph transitions live in `src/renderer/styles.css`.
+The island is a floating capsule centered horizontally and anchored flush with the top edge of the primary work area. `WIDGET_CONTENT` in `src/main/main.js` holds the content sizes; the Electron window adds `WIDGET_PADDING` (20px) on every side for shadow and breathing room, and `WIDGET_SIZES` is derived from those two. The window's top padding extends above the work area so the visible capsule starts at the top edge. Matching content sizes, radii, and morph transitions live in `src/renderer/styles.css`.
 
 Transitions use a 300ms spring morph for width, height, and radius, while the outgoing view fades in 150ms and the incoming view settles over 240ms. The transparent padding around the capsule is click-through: the main process tracks the cursor against the current content rect and toggles `setIgnoreMouseEvents` so desktop clicks land normally.
 

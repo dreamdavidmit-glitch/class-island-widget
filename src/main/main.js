@@ -326,7 +326,9 @@ function placeWidget() {
   const size = WIDGET_SIZES[widgetMode] || WIDGET_SIZES.idle;
   widgetWindow.setBounds({
     x: display.workArea.x + Math.round((display.workArea.width - size.width) / 2),
-    y: display.workArea.y + 4,
+    // Keep the visible capsule flush with the top edge; the 20px padding
+    // around the content simply extends above the work area.
+    y: display.workArea.y - WIDGET_PADDING,
     width: size.width,
     height: size.height
   });

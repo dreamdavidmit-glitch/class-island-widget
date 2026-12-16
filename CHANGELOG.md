@@ -14,7 +14,7 @@ A large visual and interaction update. Data format and IPC surface stay compatib
 
 ### Dynamic Island
 
-- Floating capsule shape (detached from the top edge, full rounding) with a 300ms spring morph between four states.
+- Floating capsule shape (full rounding, flush with the top edge) with a 300ms spring morph between four states.
 - Alert now shows a circular countdown ring around the icon; the countdown pauses while the pointer is over the capsule and resumes when it leaves.
 - Hover intent delay (110ms) before expanding to peek; 220ms collapse delay after leaving.
 - Clicking **查看课表** opens schedule management and dismisses the alert immediately.
