@@ -52,7 +52,11 @@ No cloud account. No timetable upload. No Python or separate Tesseract installat
 - Extracts exact ranges such as `09:15–10:20`, not only numbered periods.
 - Lets you correct OCR results before anything enters the official schedule.
 - A floating capsule expands at 10 and 5 minutes before class with a circular countdown ring, plays a local chime, and retracts after a configurable dwell time (10 seconds by default).
-- Hovering opens quick actions (idle or in class) after a short intent delay; the alert countdown pauses while hovered; the transparent area around the capsule is click-through.
+- Hovering opens quick actions (idle, break, or in class) after a short intent delay; the alert countdown pauses while hovered; the transparent area around the capsule is click-through.
+- Between nearby classes the island shows a 课间 countdown: next course, start time, room, and mm:ss until class starts.
+- Switch the manager between light, dark, and auto themes, pick one of five accent colors, and preview the island live on the settings page.
+- Toggle between the editable list and a weekly timetable grid with today's column highlighted; click a block to jump to its row.
+- Choose from four local reminder chimes (经典 / 玻璃 / 木琴 / 极光), previewed in settings.
 - Adjust island opacity (70–100%) and alert dwell time (5–30 seconds) in settings.
 - Shows a compact progress bar and remaining time during class.
 - Delivers notes written the day before with the matching course reminder.

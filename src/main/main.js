@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, Tray } = require("electron");
+const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, screen, Tray } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -12,9 +12,11 @@ const WIDGET_PADDING = 24;
 const WIDGET_CONTENT = {
   idle: { width: 224, height: 44 },
   class: { width: 468, height: 78 },
+  break: { width: 392, height: 68 },
   alert: { width: 544, height: 146 },
   peek: { width: 512, height: 128 }
 };
+const MANAGER_BACKGROUND = { light: "#eef1f6", dark: "#0b0d12" };
 // The widget window keeps the largest footprint for the whole session. The
 // island itself morphs inside it with CSS, so hover/alert mode changes never
 // resize the BrowserWindow (resizing during a transition caused visible jumps
@@ -147,6 +149,7 @@ function createManagerWindow(section = "schedule") {
     sendToManager("manager:section", section);
     return managerWindow;
   }
+  const dark = resolveTheme(store.snapshot().settings.theme) === "dark";
   managerWindow = new BrowserWindow({
     width: 1080,
     height: 780,
@@ -155,7 +158,7 @@ function createManagerWindow(section = "schedule") {
     show: false,
     autoHideMenuBar: true,
     title: "Class Island · 课表管理",
-    backgroundColor: "#eef1f6",
+    backgroundColor: dark ? MANAGER_BACKGROUND.dark : MANAGER_BACKGROUND.light,
     icon: APP_ICON,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -258,11 +261,22 @@ async function chooseImage() {
 
 function applySystemSettings(settings) {
   if (widgetWindow && !widgetWindow.isDestroyed()) widgetWindow.setAlwaysOnTop(settings.alwaysOnTop);
+  const themeSource = settings.theme === "dark" || settings.theme === "light" ? settings.theme : "system";
+  if (nativeTheme.themeSource !== themeSource) nativeTheme.themeSource = themeSource;
+  const dark = resolveTheme(settings.theme) === "dark";
+  if (managerWindow && !managerWindow.isDestroyed()) {
+    managerWindow.setBackgroundColor(dark ? MANAGER_BACKGROUND.dark : MANAGER_BACKGROUND.light);
+  }
   app.setLoginItemSettings({
     openAtLogin: settings.launchAtLogin,
     path: process.execPath,
     args: ["--hidden-start"]
   });
+}
+
+function resolveTheme(theme) {
+  if (theme === "dark" || theme === "light") return theme;
+  return nativeTheme.shouldUseDarkColors ? "dark" : "light";
 }
 
 function registerGlobalShortcuts(settings) {

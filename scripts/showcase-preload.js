@@ -25,6 +25,9 @@ const data = {
     reminderMinutes: 10,
     alertSeconds: 10,
     islandOpacity: 0.94,
+    theme: "light",
+    accent: "blue",
+    alertSound: "class-chime",
     shortcuts: { toggleWidget: "Ctrl+Alt+I", openSchedule: "Ctrl+Alt+S", addNote: "Ctrl+Alt+N" }
   }
 };

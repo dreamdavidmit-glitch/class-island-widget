@@ -1,13 +1,20 @@
 const els = Object.fromEntries(
   [
     "widget", "island", "miniTitle", "miniTime", "activeCourse", "classRemaining",
-    "classTrackFill", "classRoom", "classClock", "alertEyebrow", "alertCourse", "alertMeta",
-    "alertNote", "alertRingFill", "alertOpenBtn", "peekEyebrow", "peekCourse", "peekMeta",
-    "noteBtn", "manageBtn", "hideBtn", "alertSound"
+    "classTrackFill", "classRoom", "classClock", "breakCourse", "breakMeta", "breakCountdown", "breakTrackFill",
+    "alertEyebrow", "alertCourse", "alertMeta", "alertNote", "alertRingFill", "alertOpenBtn",
+    "peekEyebrow", "peekCourse", "peekMeta", "noteBtn", "manageBtn", "hideBtn", "alertSound"
   ].map((id) => [id, document.querySelector(`#${id}`)])
 );
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 24;
+const ACCENTS = ["blue", "violet", "teal", "amber", "rose"];
+const SOUND_FILES = {
+  "class-chime": "class-chime.wav",
+  glass: "glass.wav",
+  marimba: "marimba.wav",
+  aurora: "aurora.wav"
+};
 
 if (window.classIsland.paddedWidget) document.body.classList.add("padded-window");
 
@@ -17,6 +24,7 @@ let hovered = false;
 let alertState = null;
 let hoverIntentTimer = null;
 let collapseTimer = null;
+let currentSound = "class-chime";
 
 function parseOnDate(date, time) {
   const [hour, minute] = String(time).split(":").map(Number);
@@ -50,6 +58,23 @@ function findOccurrence(now) {
   return future[0] ? { ...future[0], state: "upcoming" } : null;
 }
 
+function findBreak(now) {
+  if (!appData?.courses?.length) return null;
+  const today = appData.courses.filter((course) => course.dayOfWeek === now.getDay());
+  let prev = null;
+  let next = null;
+  for (const course of today) {
+    const start = parseOnDate(now, course.startTime);
+    const end = parseOnDate(now, course.endTime);
+    if (end <= now && (!prev || end > prev.end)) prev = { course, start, end };
+    if (start > now && (!next || start < next.start)) next = { course, start, end };
+  }
+  if (!prev || !next) return null;
+  // Only show the break countdown between nearby classes (short break, not lunch or evening).
+  if (next.start - prev.end > 60 * 60_000) return null;
+  return { prev, next };
+}
+
 function formatRemaining(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   const hours = Math.floor(seconds / 3600);
@@ -66,7 +91,10 @@ function dayLabel(offset) {
 }
 
 function baseMode(now = new Date()) {
-  return findOccurrence(now)?.state === "current" ? "class" : "idle";
+  const occurrence = findOccurrence(now);
+  if (occurrence?.state === "current") return "class";
+  if (findBreak(now)) return "break";
+  return "idle";
 }
 
 function changeMode(mode) {
@@ -77,9 +105,17 @@ function changeMode(mode) {
 }
 
 function applyAppearance() {
-  const value = Number(appData?.settings?.islandOpacity);
+  const settings = appData?.settings || {};
+  const value = Number(settings.islandOpacity);
   const opacity = Number.isFinite(value) ? Math.min(1, Math.max(0.7, value)) : 0.94;
   document.documentElement.style.setProperty("--island-alpha", opacity.toFixed(2));
+  const accent = ACCENTS.includes(settings.accent) ? settings.accent : "blue";
+  if (document.documentElement.dataset.accent !== accent) document.documentElement.dataset.accent = accent;
+  const sound = Object.hasOwn(SOUND_FILES, settings.alertSound) ? settings.alertSound : "class-chime";
+  if (sound !== currentSound) {
+    currentSound = sound;
+    els.alertSound.src = `../../assets/sounds/${SOUND_FILES[sound]}`;
+  }
 }
 
 function setText(element, value) {
@@ -95,6 +131,10 @@ function render() {
   const now = new Date();
   const occurrence = findOccurrence(now);
   const alertActive = Boolean(alertState);
+  const restoreMode = (target) => {
+    if (!alertActive && visualMode !== "peek" && visualMode !== target) changeMode(target);
+  };
+
   if (!occurrence) {
     setText(els.miniTitle, appData.courses.length ? "本周课程完成" : "Class Island");
     setText(els.miniTime, appData.courses.length ? "DONE" : "待设置");
@@ -102,7 +142,7 @@ function render() {
     setText(els.peekCourse, appData.courses.length ? "本周课程已结束" : "还没有导入课表");
     setText(els.peekMeta, "双击灵动岛打开课表管理");
     setTone("done");
-    if (!alertActive && visualMode === "class") changeMode("idle");
+    restoreMode("idle");
     return;
   }
 
@@ -113,6 +153,7 @@ function render() {
   setText(els.peekEyebrow, state === "current" ? "NOW · 正在上课" : "NEXT · 下一节");
   setText(els.peekCourse, course.name);
   setText(els.peekMeta, `${dayLabel(offset)} ${course.startTime}–${course.endTime} · ${room}`);
+
   if (state === "current") {
     const total = Math.max(1, end - start);
     const progress = Math.min(100, Math.max(0, ((now - start) / total) * 100));
@@ -123,12 +164,29 @@ function render() {
     setText(els.classRoom, room);
     setText(els.classClock, `${course.startTime} — ${course.endTime}`);
     setTone("current");
-    if (!alertActive && visualMode !== "class" && visualMode !== "peek") changeMode("class");
-  } else {
-    const minutes = Math.ceil((start - now) / 60_000);
-    setTone(minutes <= 5 ? "urgent" : minutes <= 10 ? "soon" : "calm");
-    if (!alertActive && visualMode === "class") changeMode("idle");
+    restoreMode("class");
+    return;
   }
+
+  const breakInfo = findBreak(now);
+  if (breakInfo) {
+    const nextCourse = breakInfo.next.course;
+    const nextRoom = nextCourse.room || "地点未填写";
+    const span = Math.max(1, breakInfo.next.start - breakInfo.prev.end);
+    const progress = Math.min(100, Math.max(0, ((now - breakInfo.prev.end) / span) * 100));
+    setText(els.breakCourse, nextCourse.name);
+    setText(els.breakMeta, `${nextCourse.startTime} · ${nextRoom}`);
+    setText(els.breakCountdown, formatRemaining(breakInfo.next.start - now));
+    const width = `${progress.toFixed(1)}%`;
+    if (els.breakTrackFill.style.width !== width) els.breakTrackFill.style.width = width;
+    setTone("calm");
+    restoreMode("break");
+    return;
+  }
+
+  const minutes = Math.ceil((start - now) / 60_000);
+  setTone(minutes <= 5 ? "urgent" : minutes <= 10 ? "soon" : "calm");
+  restoreMode("idle");
 }
 
 function playAlertSound() {
@@ -224,11 +282,14 @@ function handleHover(next) {
     else resumeAlert();
     return;
   }
+  const peekable = visualMode === "idle" || visualMode === "class" || visualMode === "break";
   if (hovered) {
-    if (visualMode === "idle" || visualMode === "class") {
+    if (peekable) {
       hoverIntentTimer = setTimeout(() => {
         hoverIntentTimer = null;
-        if (hovered && !alertState && (visualMode === "idle" || visualMode === "class")) changeMode("peek");
+        if (hovered && !alertState && (visualMode === "idle" || visualMode === "class" || visualMode === "break")) {
+          changeMode("peek");
+        }
       }, 110);
     }
   } else if (visualMode === "peek") {

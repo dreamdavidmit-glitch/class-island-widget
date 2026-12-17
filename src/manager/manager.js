@@ -1,4 +1,15 @@
 const DAY_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const DAY_COLUMNS = [1, 2, 3, 4, 5, 6, 0];
+const HOUR_HEIGHT = 52;
+const SOUND_FILES = {
+  "class-chime": "class-chime.wav",
+  glass: "glass.wav",
+  marimba: "marimba.wav",
+  aurora: "aurora.wav"
+};
+const SOUND_LABELS = { "class-chime": "经典提示音", glass: "玻璃提示音", marimba: "木琴提示音", aurora: "极光提示音" };
+const THEMES = ["light", "dark", "auto"];
+const ACCENTS = ["blue", "violet", "teal", "amber", "rose"];
 const SECTION_META = {
   schedule: {
     title: "课表与图片识别",
@@ -32,10 +43,13 @@ const els = Object.fromEntries(
     "pageTitle", "pageSubtitle", "todayChip", "nextClassName", "nextClassMeta",
     "saveState", "scheduleSection", "notesSection", "settingsSection", "chooseImageBtn", "imagePreview",
     "dropIcon", "imageName", "recognizeBtn", "progressText", "progressFill", "courseCount", "courseRows", "emptyCourses",
+    "viewSeg", "viewListBtn", "viewGridBtn", "scheduleSummary", "listView", "weekView", "weekBoard", "weekEmpty",
     "warningBox", "addCourseBtn", "saveCoursesBtn", "rawDetails", "rawText", "noteDate", "noteCourse", "noteContent",
     "addNoteBtn", "noteCount", "noteList", "alwaysOnTop", "launchAtLogin", "alertSeconds", "alertSecondsValue",
-    "islandOpacity", "islandOpacityValue", "testNotificationBtn",
-    "saveSettingsBtn", "toggleWidgetShortcut", "openScheduleShortcut", "addNoteShortcut", "shortcutStatus", "toast"
+    "islandOpacity", "islandOpacityValue", "themeSeg", "accentSwatches", "soundPicker",
+    "previewIsland", "previewMeta",
+    "testNotificationBtn", "saveSettingsBtn", "toggleWidgetShortcut", "openScheduleShortcut", "addNoteShortcut",
+    "shortcutStatus", "toast"
   ].map((id) => [id, document.querySelector(`#${id}`)])
 );
 
@@ -46,6 +60,9 @@ let scheduleDirty = false;
 let toastTimer = null;
 let shortcutDraft = {};
 let recordingShortcut = null;
+let currentView = "list";
+let settingsDraft = { theme: "light", accent: "blue", alertSound: "class-chime" };
+let previewAudio = null;
 
 const shortcutButtons = {
   toggleWidget: els.toggleWidgetShortcut,
@@ -66,6 +83,11 @@ function tomorrowKey() {
 function localKey(date) {
   const pad = (value) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function toMinutes(time) {
+  const [hours, minutes] = String(time || "").split(":").map(Number);
+  return (Number.isFinite(hours) ? hours : 0) * 60 + (Number.isFinite(minutes) ? minutes : 0);
 }
 
 function showToast(message) {
@@ -94,6 +116,7 @@ function switchSection(section) {
   els.pageTitle.textContent = SECTION_META[safe].title;
   els.pageSubtitle.textContent = SECTION_META[safe].subtitle;
   if (safe === "notes") renderNoteCourseOptions();
+  if (safe === "schedule" && currentView === "grid") renderWeekGrid();
 }
 
 function renderTodayChip() {
@@ -146,11 +169,75 @@ function renderNextClass() {
     : `${day} ${course.startTime} · ${room}`;
 }
 
+/* ---------- theme / appearance ---------- */
+
+function resolvedTheme(theme) {
+  if (theme === "dark" || theme === "light") return theme;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyThemePreview(theme, accent) {
+  document.documentElement.dataset.theme = resolvedTheme(theme);
+  document.documentElement.dataset.accent = ACCENTS.includes(accent) ? accent : "blue";
+}
+
+function updatePreview() {
+  if (!els.previewIsland) return;
+  const opacity = Math.min(100, Math.max(70, Number(els.islandOpacity.value) || 94)) / 100;
+  els.previewIsland.style.setProperty("--preview-alpha", opacity.toFixed(2));
+  const seconds = els.alertSeconds.value || "10";
+  els.previewMeta.textContent = `停留 ${seconds} 秒 · 悬停暂停`;
+}
+
+function syncSettingsControls() {
+  document.querySelectorAll("#themeSeg .seg-btn").forEach((button) => {
+    const active = button.dataset.theme === settingsDraft.theme;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-checked", String(active));
+  });
+  document.querySelectorAll("#accentSwatches .swatch").forEach((button) => {
+    const active = button.dataset.accent === settingsDraft.accent;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-checked", String(active));
+  });
+  document.querySelectorAll("#soundPicker .sound-pill").forEach((button) => {
+    const active = button.dataset.sound === settingsDraft.alertSound;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-checked", String(active));
+  });
+  updatePreview();
+}
+
+function playPreviewSound(sound) {
+  const file = SOUND_FILES[sound];
+  if (!file) return;
+  if (previewAudio) {
+    previewAudio.pause();
+    previewAudio = null;
+  }
+  previewAudio = new Audio(`../../assets/sounds/${file}`);
+  previewAudio.volume = 0.9;
+  previewAudio.play().catch((error) => console.warn("试听失败", error));
+}
+
+/* ---------- schedule list ---------- */
+
 function makeInput(value, type = "text") {
   const input = document.createElement("input");
   input.type = type;
   input.value = value || "";
   return input;
+}
+
+function updateScheduleSummary() {
+  const minutes = draftCourses.reduce(
+    (sum, course) => sum + Math.max(0, toMinutes(course.endTime) - toMinutes(course.startTime)),
+    0
+  );
+  const hours = Math.round((minutes / 60) * 10) / 10;
+  els.scheduleSummary.textContent = draftCourses.length
+    ? `共 ${draftCourses.length} 节 · 每周 ${hours} 小时`
+    : "共 0 节";
 }
 
 function renderCourses() {
@@ -159,6 +246,7 @@ function renderCourses() {
   els.courseCount.textContent = `${draftCourses.length} 节`;
   draftCourses.forEach((course, index) => {
     const row = document.createElement("tr");
+    row.dataset.courseId = course.id;
     const daySelect = document.createElement("select");
     DAY_NAMES.forEach((name, day) => {
       const option = document.createElement("option");
@@ -188,6 +276,8 @@ function renderCourses() {
     row.append(actionCell);
     els.courseRows.append(row);
   });
+  updateScheduleSummary();
+  if (currentView === "grid") renderWeekGrid();
 }
 
 function appendCell(row, control, transform, field, index) {
@@ -197,6 +287,8 @@ function appendCell(row, control, transform, field, index) {
   control.addEventListener("input", () => {
     draftCourses[index][field] = transform(control.value);
     setDirty(true);
+    if (field === "startTime" || field === "endTime") updateScheduleSummary();
+    if (currentView === "grid") renderWeekGrid();
   });
   cell.append(control);
   row.append(cell);
@@ -204,7 +296,7 @@ function appendCell(row, control, transform, field, index) {
 
 function addCourse() {
   draftCourses.push({
-    id: randomId("course"), dayOfWeek: 1, name: "", startTime: "08:00", endTime: "08:45", room: "", teacher: "", color: "#9b78ff", source: "manual"
+    id: randomId("course"), dayOfWeek: 1, name: "", startTime: "08:00", endTime: "08:45", room: "", teacher: "", color: "#0a84ff", source: "manual"
   });
   setDirty(true);
   renderCourses();
@@ -229,8 +321,128 @@ async function saveCourses() {
   renderCourses();
   renderNotes();
   renderNextClass();
-  showToast("正式课表已保存，悬浮组件已同步。 ");
+  showToast("正式课表已保存，悬浮组件已同步。");
 }
+
+/* ---------- timetable views ---------- */
+
+function setScheduleView(view) {
+  currentView = view === "grid" ? "grid" : "list";
+  els.listView.hidden = currentView !== "list";
+  els.weekView.hidden = currentView !== "grid";
+  els.viewListBtn.classList.toggle("active", currentView === "list");
+  els.viewGridBtn.classList.toggle("active", currentView === "grid");
+  els.viewListBtn.setAttribute("aria-selected", String(currentView === "list"));
+  els.viewGridBtn.setAttribute("aria-selected", String(currentView === "grid"));
+  if (currentView === "grid") renderWeekGrid();
+}
+
+function startOfWeek(date = new Date()) {
+  const monday = new Date(date);
+  monday.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  monday.setHours(0, 0, 0, 0);
+  return monday;
+}
+
+function focusCourseRow(courseId) {
+  setScheduleView("list");
+  requestAnimationFrame(() => {
+    const index = draftCourses.findIndex((course) => course.id === courseId);
+    const row = els.courseRows.children[index];
+    if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: "smooth" });
+    row.classList.add("row-flash");
+    setTimeout(() => row.classList.remove("row-flash"), 1500);
+  });
+}
+
+function renderWeekGrid() {
+  els.weekBoard.replaceChildren();
+  const courses = draftCourses.filter(
+    (course) =>
+      course.name &&
+      /^\d{2}:\d{2}$/.test(course.startTime) &&
+      /^\d{2}:\d{2}$/.test(course.endTime) &&
+      toMinutes(course.endTime) > toMinutes(course.startTime)
+  );
+  els.weekEmpty.hidden = courses.length > 0;
+  els.weekBoard.hidden = courses.length === 0;
+  if (!courses.length) return;
+
+  const starts = courses.map((course) => toMinutes(course.startTime));
+  const ends = courses.map((course) => toMinutes(course.endTime));
+  const startHour = Math.max(0, Math.min(8, Math.floor(Math.min(...starts) / 60)));
+  const endHour = Math.min(24, Math.max(startHour + 6, Math.ceil(Math.max(...ends) / 60)));
+  const height = (endHour - startHour) * HOUR_HEIGHT;
+  const monday = startOfWeek();
+  const todayKey = localKey(new Date());
+
+  const head = document.createElement("div");
+  head.className = "week-head";
+  const corner = document.createElement("span");
+  corner.className = "week-corner";
+  corner.textContent = "时间";
+  head.append(corner);
+  DAY_COLUMNS.forEach((dayOfWeek, column) => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + column);
+    const cell = document.createElement("span");
+    cell.className = "week-day";
+    if (localKey(date) === todayKey) cell.classList.add("today");
+    const name = document.createElement("strong");
+    name.textContent = DAY_NAMES[dayOfWeek];
+    const dayNumber = document.createElement("small");
+    dayNumber.textContent = `${date.getMonth() + 1}/${date.getDate()}`;
+    cell.append(name, dayNumber);
+    head.append(cell);
+  });
+
+  const chart = document.createElement("div");
+  chart.className = "week-chart";
+  chart.style.height = `${height}px`;
+  chart.style.setProperty("--hour-height", `${HOUR_HEIGHT}px`);
+
+  const axis = document.createElement("div");
+  axis.className = "week-axis";
+  for (let hour = startHour; hour <= endHour; hour += 1) {
+    const tick = document.createElement("span");
+    tick.textContent = `${String(hour).padStart(2, "0")}:00`;
+    tick.style.top = `${(hour - startHour) * HOUR_HEIGHT}px`;
+    axis.append(tick);
+  }
+
+  const layer = document.createElement("div");
+  layer.className = "week-layer";
+  courses.forEach((course) => {
+    const column = DAY_COLUMNS.indexOf(Number(course.dayOfWeek));
+    if (column < 0) return;
+    const startMinutes = toMinutes(course.startTime);
+    const endMinutes = toMinutes(course.endTime);
+    const block = document.createElement("button");
+    block.type = "button";
+    block.className = "week-block";
+    const color = /^#[0-9a-fA-F]{6}$/.test(course.color || "") ? course.color : "#0a84ff";
+    block.style.setProperty("--course-color", color);
+    block.style.left = `calc(${column} * (100% / 7) + 4px)`;
+    block.style.width = "calc(100% / 7 - 8px)";
+    block.style.top = `${((startMinutes - startHour * 60) / 60) * HOUR_HEIGHT + 2}px`;
+    block.style.height = `${Math.max(26, ((endMinutes - startMinutes) / 60) * HOUR_HEIGHT - 4)}px`;
+    const title = document.createElement("strong");
+    title.textContent = course.name;
+    const meta = document.createElement("small");
+    meta.textContent = `${course.startTime} · ${course.room || "地点未填写"}`;
+    block.append(title, meta);
+    block.title = `${DAY_NAMES[course.dayOfWeek]} ${course.startTime}–${course.endTime} ${course.name}${course.room ? ` · ${course.room}` : ""}`;
+    block.addEventListener("click", () => focusCourseRow(course.id));
+    layer.append(block);
+  });
+
+  chart.append(axis, layer);
+  els.weekBoard.append(head, chart);
+  els.weekBoard.style.setProperty("--hour-height", `${HOUR_HEIGHT}px`);
+}
+
+/* ---------- image recognition ---------- */
 
 async function chooseImage() {
   const image = await window.classIsland.chooseImage();
@@ -281,6 +493,8 @@ function progressLabel(status) {
   return labels[status] || "正在本地识别";
 }
 
+/* ---------- notes ---------- */
+
 function renderNoteCourseOptions() {
   const previous = els.noteCourse.value;
   const date = new Date(`${els.noteDate.value || tomorrowKey()}T12:00:00`);
@@ -306,12 +520,12 @@ function renderNoteCourseOptions() {
 
 async function addNote() {
   const content = els.noteContent.value.trim();
-  if (!els.noteCourse.value) return showToast("所选日期没有可关联的课程。 ");
-  if (!content) return showToast("请先写下要提醒的内容。 ");
+  if (!els.noteCourse.value) return showToast("所选日期没有可关联的课程。");
+  if (!content) return showToast("请先写下要提醒的内容。");
   appData = await window.classIsland.addNote({ courseId: els.noteCourse.value, targetDate: els.noteDate.value, content });
   els.noteContent.value = "";
   renderNotes();
-  showToast("课前备注已加入，届时会随课程通知弹出。 ");
+  showToast("课前备注已加入，届时会随课程通知弹出。");
 }
 
 function renderNotes() {
@@ -352,6 +566,8 @@ function renderNotes() {
   }
 }
 
+/* ---------- settings ---------- */
+
 function renderSettings() {
   els.alwaysOnTop.checked = appData.settings.alwaysOnTop;
   els.launchAtLogin.checked = appData.settings.launchAtLogin;
@@ -361,8 +577,15 @@ function renderSettings() {
   const opacityPercent = Math.min(100, Math.max(70, Math.round((Number(appData.settings.islandOpacity) || 0.94) * 100)));
   els.islandOpacity.value = String(opacityPercent);
   els.islandOpacityValue.textContent = `${opacityPercent}%`;
+  settingsDraft = {
+    theme: THEMES.includes(appData.settings.theme) ? appData.settings.theme : "light",
+    accent: ACCENTS.includes(appData.settings.accent) ? appData.settings.accent : "blue",
+    alertSound: Object.hasOwn(SOUND_FILES, appData.settings.alertSound) ? appData.settings.alertSound : "class-chime"
+  };
+  applyThemePreview(settingsDraft.theme, settingsDraft.accent);
   shortcutDraft = { ...appData.settings.shortcuts };
   for (const [key, button] of Object.entries(shortcutButtons)) button.textContent = shortcutDraft[key];
+  syncSettingsControls();
 }
 
 function acceleratorFromEvent(event) {
@@ -400,14 +623,19 @@ async function saveSettings() {
     launchAtLogin: els.launchAtLogin.checked,
     alertSeconds: Number(els.alertSeconds.value),
     islandOpacity: Number(els.islandOpacity.value) / 100,
+    theme: settingsDraft.theme,
+    accent: settingsDraft.accent,
+    alertSound: settingsDraft.alertSound,
     shortcuts: shortcutDraft
   });
   renderSettings();
   const status = await window.classIsland.getShortcutStatus();
   renderShortcutStatus(status);
   const failed = Object.values(status).filter((item) => !item.registered).length;
-  showToast(failed ? `设置已保存，但有 ${failed} 个快捷键被其他程序占用。` : "提醒和快捷键设置已保存。 ");
+  showToast(failed ? `设置已保存，但有 ${failed} 个快捷键被其他程序占用。` : `设置已保存，主题与「${SOUND_LABELS[settingsDraft.alertSound]}」已生效。`);
 }
+
+/* ---------- events ---------- */
 
 document.querySelectorAll(".nav-button").forEach((button) => button.addEventListener("click", () => switchSection(button.dataset.section)));
 els.chooseImageBtn.addEventListener("click", chooseImage);
@@ -417,15 +645,45 @@ els.saveCoursesBtn.addEventListener("click", saveCourses);
 els.noteDate.addEventListener("change", renderNoteCourseOptions);
 els.addNoteBtn.addEventListener("click", addNote);
 els.saveSettingsBtn.addEventListener("click", saveSettings);
+els.viewListBtn.addEventListener("click", () => setScheduleView("list"));
+els.viewGridBtn.addEventListener("click", () => setScheduleView("grid"));
+
+document.querySelectorAll("#themeSeg .seg-btn").forEach((button) => {
+  button.addEventListener("click", () => {
+    settingsDraft.theme = button.dataset.theme;
+    applyThemePreview(settingsDraft.theme, settingsDraft.accent);
+    syncSettingsControls();
+  });
+});
+document.querySelectorAll("#accentSwatches .swatch").forEach((button) => {
+  button.addEventListener("click", () => {
+    settingsDraft.accent = button.dataset.accent;
+    applyThemePreview(settingsDraft.theme, settingsDraft.accent);
+    syncSettingsControls();
+  });
+});
+document.querySelectorAll("#soundPicker .sound-pill").forEach((button) => {
+  button.addEventListener("click", () => {
+    settingsDraft.alertSound = button.dataset.sound;
+    syncSettingsControls();
+    playPreviewSound(settingsDraft.alertSound);
+  });
+});
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if (settingsDraft.theme === "auto") applyThemePreview("auto", settingsDraft.accent);
+});
+
 els.alertSeconds.addEventListener("input", () => {
   els.alertSecondsValue.textContent = `${els.alertSeconds.value} 秒`;
+  updatePreview();
 });
 els.islandOpacity.addEventListener("input", () => {
   els.islandOpacityValue.textContent = `${els.islandOpacity.value}%`;
+  updatePreview();
 });
 els.testNotificationBtn.addEventListener("click", () => {
   window.classIsland.testNotification();
-  showToast("已展开测试灵动岛，请确认提示音和 10 秒自动收起。 ");
+  showToast("已展开测试灵动岛，请确认提示音和自动收起效果。");
 });
 Object.entries(shortcutButtons).forEach(([key, button]) => button.addEventListener("click", () => startShortcutRecording(key)));
 document.addEventListener("keydown", (event) => {

@@ -142,8 +142,15 @@
                 <button id="saveCoursesBtn" class="primary-button" type="button">保存正式课表</button>
               </div>
             </div>
+            <div class="view-bar">
+              <div class="segmented" id="viewSeg" role="tablist" aria-label="课表视图">
+                <button id="viewListBtn" class="seg-btn active" type="button" data-view="list" role="tab" aria-selected="true">列表</button>
+                <button id="viewGridBtn" class="seg-btn" type="button" data-view="grid" role="tab" aria-selected="false">周视图</button>
+              </div>
+              <span id="scheduleSummary" class="view-summary">共 0 节</span>
+            </div>
             <div id="warningBox" class="warning-box" hidden></div>
-            <div class="table-wrap">
+            <div id="listView" class="table-wrap">
               <table>
                 <thead><tr><th>星期</th><th>课程名称</th><th>开始</th><th>结束</th><th>教室</th><th>教师</th><th></th></tr></thead>
                 <tbody id="courseRows"></tbody>
@@ -154,6 +161,16 @@
                 </span>
                 <strong>还没有课程</strong>
                 <small>导入课表截图识别，或点「手动添加」写下第一节</small>
+              </div>
+            </div>
+            <div id="weekView" class="week-view" hidden>
+              <div id="weekBoard" class="week-board"></div>
+              <div id="weekEmpty" class="empty-state" hidden>
+                <span class="empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/><path d="M12 13v4M10 15h4"/></svg>
+                </span>
+                <strong>这一周还是空的</strong>
+                <small>导入课表截图，或在列表里添加课程</small>
               </div>
             </div>
             <details id="rawDetails" class="raw-details" hidden><summary>查看 OCR 原始文字</summary><pre id="rawText"></pre></details>
@@ -199,6 +216,27 @@
         </section>
 
         <section id="settingsSection" class="section">
+          <article class="glass-card preview-card" aria-label="灵动岛实时预览">
+            <div class="preview-stage">
+              <div class="preview-top">
+                <span class="preview-kicker"><i aria-hidden="true"></i>实时预览</span>
+                <span id="previewMeta" class="preview-meta">停留 10 秒 · 悬停暂停</span>
+              </div>
+              <div class="preview-island" id="previewIsland" aria-hidden="true">
+                <span class="preview-ring">
+                  <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" class="preview-ring-track" /><circle cx="26" cy="26" r="24" class="preview-ring-fill" /></svg>
+                  <img src="../../assets/app-icon.png" alt="" />
+                </span>
+                <span class="preview-copy">
+                  <span class="preview-eyebrow">10 MINUTES · 课前提醒</span>
+                  <strong>线性代数</strong>
+                  <small>19:05 · 教二 108</small>
+                </span>
+                <span class="preview-pill">查看课表</span>
+              </div>
+              <span class="preview-note">示意图，保存后同步到桌面灵动岛</span>
+            </div>
+          </article>
           <article class="glass-card settings-card">
             <div class="card-heading">
               <div>
@@ -210,6 +248,35 @@
                   <p>所有设置只保存在这台电脑上</p>
                 </div>
               </div>
+            </div>
+
+            <div class="settings-block">
+              <div class="block-label">外观</div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>界面主题</strong><small>浅色、深色，或跟随 Windows 系统自动切换</small></div>
+                <div class="segmented theme-seg" id="themeSeg" role="radiogroup" aria-label="界面主题">
+                  <button class="seg-btn" type="button" data-theme="light" role="radio" aria-checked="false">浅色</button>
+                  <button class="seg-btn" type="button" data-theme="dark" role="radio" aria-checked="false">深色</button>
+                  <button class="seg-btn" type="button" data-theme="auto" role="radio" aria-checked="false">自动</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>强调色</strong><small>同时作用于管理界面和桌面灵动岛</small></div>
+                <div class="accent-swatches" id="accentSwatches" role="radiogroup" aria-label="强调色">
+                  <button class="swatch" type="button" data-accent="blue" role="radio" aria-checked="false" title="海蓝" aria-label="海蓝"><i></i></button>
+                  <button class="swatch" type="button" data-accent="violet" role="radio" aria-checked="false" title="星紫" aria-label="星紫"><i></i></button>
+                  <button class="swatch" type="button" data-accent="teal" role="radio" aria-checked="false" title="青碧" aria-label="青碧"><i></i></button>
+                  <button class="swatch" type="button" data-accent="amber" role="radio" aria-checked="false" title="琥珀" aria-label="琥珀"><i></i></button>
+                  <button class="swatch" type="button" data-accent="rose" role="radio" aria-checked="false" title="玫瑰" aria-label="玫瑰"><i></i></button>
+                </div>
+              </div>
+              <label class="setting-row range-row">
+                <div class="setting-copy"><strong>灵动岛不透明度</strong><small>调低后桌面会从胶囊底色里透出来，范围 70%–100%</small></div>
+                <div class="range-field">
+                  <input id="islandOpacity" type="range" min="70" max="100" step="1" value="94" />
+                  <span id="islandOpacityValue">94%</span>
+                </div>
+              </label>
             </div>
 
             <div class="settings-block">
@@ -225,6 +292,19 @@
                   <span id="alertSecondsValue">10 秒</span>
                 </div>
               </label>
+              <div class="setting-row sound-row">
+                <div class="setting-copy"><strong>提醒提示音</strong><small>灵动岛弹出时播放的本地提示音，点一下即可试听</small></div>
+                <div class="sound-picker" id="soundPicker" role="radiogroup" aria-label="提醒提示音">
+                  <button class="sound-pill" type="button" data-sound="class-chime" role="radio" aria-checked="false">经典</button>
+                  <button class="sound-pill" type="button" data-sound="glass" role="radio" aria-checked="false">玻璃</button>
+                  <button class="sound-pill" type="button" data-sound="marimba" role="radio" aria-checked="false">木琴</button>
+                  <button class="sound-pill" type="button" data-sound="aurora" role="radio" aria-checked="false">极光</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-block">
+              <div class="block-label">桌面行为</div>
               <label class="setting-row switch-row">
                 <div class="setting-copy"><strong>始终置顶</strong><small>让课程胶囊保持在其他窗口上方</small></div>
                 <input id="alwaysOnTop" type="checkbox" /><i aria-hidden="true"></i>
@@ -246,17 +326,6 @@
                 <div class="shortcut-row"><span>打开课表管理</span><button id="openScheduleShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+S</button></div>
                 <div class="shortcut-row"><span>添加课前备注</span><button id="addNoteShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+N</button></div>
               </div>
-            </div>
-
-            <div class="settings-block">
-              <div class="block-label">外观</div>
-              <label class="setting-row range-row">
-                <div class="setting-copy"><strong>灵动岛不透明度</strong><small>调低后桌面会从胶囊底色里透出来，范围 70%–100%</small></div>
-                <div class="range-field">
-                  <input id="islandOpacity" type="range" min="70" max="100" step="1" value="94" />
-                  <span id="islandOpacityValue">94%</span>
-                </div>
-              </label>
             </div>
 
             <div class="settings-actions">

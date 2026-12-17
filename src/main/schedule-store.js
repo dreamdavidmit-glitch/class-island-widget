@@ -5,6 +5,10 @@ const { DEFAULT_PERIODS } = require("../shared/default-periods");
 const { localDateKey } = require("../shared/time-utils");
 const { DEFAULT_SHORTCUTS, normalizeShortcuts } = require("../shared/shortcuts");
 
+const THEMES = ["light", "dark", "auto"];
+const ACCENTS = ["blue", "violet", "teal", "amber", "rose"];
+const ALERT_SOUNDS = ["class-chime", "glass", "marimba", "aurora"];
+
 const DEFAULT_DATA = {
   version: 1,
   courses: [],
@@ -15,6 +19,9 @@ const DEFAULT_DATA = {
     reminderMinutes: 10,
     alertSeconds: 10,
     islandOpacity: 0.94,
+    theme: "light",
+    accent: "blue",
+    alertSound: "class-chime",
     alwaysOnTop: true,
     launchAtLogin: true,
     shortcuts: DEFAULT_SHORTCUTS
@@ -149,10 +156,17 @@ function normalizeSettings(value = {}) {
     reminderMinutes: clampInt(value.reminderMinutes, 0, 120, 10),
     alertSeconds: clampInt(value.alertSeconds, 5, 30, 10),
     islandOpacity: clampNumber(value.islandOpacity, 0.7, 1, 0.94),
+    theme: pickOne(value.theme, THEMES, "light"),
+    accent: pickOne(value.accent, ACCENTS, "blue"),
+    alertSound: pickOne(value.alertSound, ALERT_SOUNDS, "class-chime"),
     alwaysOnTop: value.alwaysOnTop !== false,
     launchAtLogin: value.launchAtLogin !== false,
     shortcuts: normalizeShortcuts(value.shortcuts)
   };
+}
+
+function pickOne(value, allowed, fallback) {
+  return allowed.includes(value) ? value : fallback;
 }
 
 function normalizeNote(note = {}) {

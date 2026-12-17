@@ -1,6 +1,6 @@
 {
   "name": "class-island-widget",
-  "version": "3.0.1",
+  "version": "4.0.0",
   "description": "离线课表识别与课程提醒 Windows 桌面组件",
   "main": "src/main/main.js",
   "author": "Class Island Widget Contributors",
