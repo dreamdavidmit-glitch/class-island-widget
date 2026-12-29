@@ -34,6 +34,29 @@ app.setPath("userData", process.env.CLASS_ISLAND_MANAGER_QA);
 // Pin device pixels to CSS pixels, independent of Windows display scaling.
 app.commandLine.appendSwitch("force-device-scale-factor", "1");
 app.commandLine.appendSwitch("mute-audio");
+// Use Electron's software offscreen renderer on every host, including
+// Windows services with no desktop GPU. This only affects the test process.
+app.disableHardwareAcceleration();
+
+// capturePage() can race a compositor resize (UnknownVizError). Ask for a
+// fresh, full repaint and verify the resulting pixels at the requested size.
+function nextFrame(wc, width, height) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      wc.off("paint", onPaint);
+      reject(new Error("No complete offscreen frame for " + width + "x" + height));
+    }, 8000);
+    function onPaint(_event, _dirty, image) {
+      const size = image.getSize();
+      if (size.width !== width || size.height !== height) return;
+      clearTimeout(timer);
+      wc.off("paint", onPaint);
+      resolve(image);
+    }
+    wc.on("paint", onPaint);
+    wc.invalidate();
+  });
+}
 
 async function testManager() {
   const english = {
@@ -125,6 +148,7 @@ async function testManager() {
   })()`);
   assert.deepEqual(await read("Object.keys(els).filter(key => !els[key])"), []);
   const backgrounds = new Set();
+  const painted = new Set();
   let layouts = 0;
   for (const theme of ["light", "dark"]) {
     data.settings.theme = theme;
@@ -154,10 +178,23 @@ async function testManager() {
         }, `${theme} ${width}×${height} ${section}: ${JSON.stringify(layout)}`);
         layouts++;
       }
+      const shot = await nextFrame(wc, width, height);
+      assert.ok(!shot.isEmpty() && shot.toBitmap().some((v, i) => i % 4 !== 3 && v > 120), theme + " paint");
+      const pixels = shot.toBitmap();
+      assert.equal(pixels.length, width * height * 4);
+      let low = 255, high = 0, samples = 0;
+      for (let i = 0; i < pixels.length; i += 4 * 17) {
+        if (!pixels[i + 3]) continue;
+        low = Math.min(low, pixels[i + 1]);
+        high = Math.max(high, pixels[i + 1]);
+        samples++;
+      }
+      assert.ok(samples > 100 && high - low > 60, theme + " blank frame at " + width + "x" + height);
+      painted.add(require("node:crypto").createHash("sha256").update(pixels).digest("hex"));
+      console.log("Painted", theme, width + "x" + height, samples, "visible samples");
     }
-    const shot = await wc.capturePage();
-    assert.ok(!shot.isEmpty() && shot.toBitmap().some((v, i) => i % 4 !== 3 && v > 120), theme + " paint");
   }
+  assert.equal(painted.size, 10, "every theme and viewport must yield a distinct frame");
   assert.equal(backgrounds.size, 2, "theme must change the actual background");
 
   await nav("today");
