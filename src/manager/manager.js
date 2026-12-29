@@ -57,7 +57,7 @@ const els = Object.fromEntries(
     "dropIcon", "imageName", "recognizeBtn", "progressText", "progressFill", "courseCount", "courseRows", "emptyCourses",
     "viewSeg", "viewListBtn", "viewGridBtn", "scheduleSummary", "listView", "weekView", "weekBoard", "weekEmpty",
     "warningBox", "addCourseBtn", "saveCoursesBtn", "rawDetails", "rawText", "noteDate", "noteCourse", "noteContent",
-    "addNoteBtn", "noteCount", "noteList", "alwaysOnTop", "launchAtLogin", "alertSeconds", "alertSecondsValue",
+    "addNoteBtn", "noteCount", "noteList", "expiredNotes", "expiredNoteList", "expiredCount", "alwaysOnTop", "launchAtLogin", "alertSeconds", "alertSecondsValue",
     "islandOpacity", "islandOpacityValue", "themeSeg", "accentSwatches", "soundPicker",
     "previewIsland", "previewMeta",
     "testNotificationBtn", "saveSettingsBtn", "toggleWidgetShortcut", "openScheduleShortcut", "addNoteShortcut",
@@ -227,10 +227,10 @@ function renderNextClass() {
   const { course, offset, current, start, end } = next;
   const day = offset === 0 ? "今天" : offset === 1 ? "明天" : `${offset} 天后`;
   const room = course.room || "地点未填写";
-  els.nextClassName.textContent = course.name || "未命名课程";
-  els.nextClassMeta.textContent = current
+  setText(els.nextClassName, course.name || "未命名课程");
+  setText(els.nextClassMeta, current
     ? `${course.endTime} 下课 · ${room}`
-    : `${day} ${course.startTime} · ${room}`;
+    : `${day} ${course.startTime} · ${room}`);
   if (current) setText(els.nextCountdown, `剩余 ${formatCountdown(end - now)}`);
   else if (offset === 0) setText(els.nextCountdown, `还有 ${friendlyRemaining(start - now)}`);
   else if (offset === 1) setText(els.nextCountdown, "明天");
@@ -344,8 +344,7 @@ function renderToday() {
     .filter((course) => course.dayOfWeek === viewDay)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
   const todayKey = localKey(selectedDate);
-  const pendingNotes = (appData.notes || []).filter((note) => !note.deliveredAt &&
-    courses.some((c) => c.id === note.courseId && noteAvailable(c, note.targetDate)));
+  const { active: pendingNotes, byId } = groupNotes();
   const stateCodes = todayCourses
     .map((course) => {
       const start = parseOnDate(selectedDate, course.startTime);
@@ -379,7 +378,7 @@ function renderToday() {
   if (!todayCourses.length) {
     setText(els.todayEmptyHint, courses.length ? "点击右侧的日期，查看本周其他课程" : "无需账号，导入和识别都在本机完成。");
   } else {
-    const upcomingId = isToday && next && !next.current ? next.course.id : null;
+    const upcomingId = isToday ? todayCourses.find(c => parseOnDate(now, c.startTime) > now)?.id : null;
     for (const course of todayCourses) {
       const start = parseOnDate(selectedDate, course.startTime);
       const end = parseOnDate(selectedDate, course.endTime);
@@ -395,7 +394,10 @@ function renderToday() {
         state = "next";
         tag = "下一节";
       }
+      const row = document.createElement("div");
+      row.className = "today-row";
       const item = document.createElement("div");
+      row.append(item);
       item.className = `today-item state-${state}`;
       item.setAttribute("role", "button");
       item.tabIndex = 0;
@@ -417,14 +419,24 @@ function renderToday() {
       const sub = document.createElement("small");
       sub.textContent = `${course.room || "地点未填写"}${course.teacher ? ` · ${course.teacher}` : ""}`;
       body.append(name, sub);
-      const note = pendingNotes.find((item2) => item2.courseId === course.id && item2.targetDate === todayKey);
-      if (note) {
-        item.title = note.content;
-        item.setAttribute("aria-label", course.startTime + " " + course.name + " · 备注：" + note.content);
+      const notes = pendingNotes.filter(note => note.courseId === course.id && note.targetDate === todayKey);
+      if (notes.length) {
+        const contents = notes.map(note => note.content).join("；");
+        item.title = contents;
+        item.setAttribute("aria-label", `${course.startTime} ${course.name} · ${tag} · 备注：${contents}`);
         const noteLine = document.createElement("span");
         noteLine.className = "today-note";
-        noteLine.textContent = `备注：${note.content}`;
+        noteLine.textContent = "备注：" + contents;
         body.append(noteLine);
+        const show = document.createElement("button");
+        show.type = "button";
+        show.className = "open-notes";
+        show.title = contents;
+        show.setAttribute("aria-label", `查看 ${course.name} 的 ${notes.length} 条备注`);
+        show.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h12a1 1 0 0 1 1 1V13l-4.5 4.5H4a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1Z"/><path d="M12 17v-4.5h4.5M6.5 6.5h7m-7 3.2h4"/></svg>';
+        if (notes.length > 1) show.append(String(notes.length));
+        show.addEventListener("click", () => openCourseNotes(todayKey, course.id));
+        row.append(show);
       }
       const badge = document.createElement("span");
       badge.className = "today-tag";
@@ -437,7 +449,7 @@ function renderToday() {
           jumpToCourse(course.id);
         }
       });
-      els.todayList.append(item);
+      els.todayList.append(row);
     }
   }
 
@@ -449,10 +461,8 @@ function renderToday() {
   setText(els.statHours, String(Math.round((totalMinutes / 60) * 10) / 10));
   setText(els.statNotes, String(pendingNotes.length));
 
-  const byId = new Map(courses.map((c) => [c.id, c]));
-  const note = pendingNotes.sort((a, b) => a.targetDate.localeCompare(b.targetDate) ||
-    byId.get(a.courseId).startTime.localeCompare(byId.get(b.courseId).startTime))[0];
-  const linked = note && courses.find((c) => c.id === note.courseId);
+  const note = pendingNotes[0];
+  const linked = note && byId.get(note.courseId);
   setText(els.deskNoteTitle, linked ? (note.targetDate === localKey(now) ? "今天" : note.targetDate.slice(5)) +
     " · " + linked.name : "写一条备注");
   setText(els.deskNoteBody, note?.content || "要带的课本、作业或实验器材");
@@ -731,7 +741,75 @@ function focusCourseRow(courseId) {
   });
 }
 
+// Share a column only if the painted rectangles do not intersect. A five-minute
+// lesson still needs a usable hit area. Separate clusters reclaim the full width.
+function weekLayout(courses, startHour, height) {
+  const slots = new Map();
+  for (const day of DAY_COLUMNS) {
+    const rows = courses.filter(course => Number(course.dayOfWeek) === day)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime) || b.endTime.localeCompare(a.endTime));
+    let ends = [];
+    let cluster = [];
+    for (const course of rows) {
+      const start = toMinutes(course.startTime);
+      const top = Math.min(height - 26, (start / 60 - startHour) * HOUR_HEIGHT + 2);
+      const size = Math.min(height - top, Math.max(26, (toMinutes(course.endTime) - start) * HOUR_HEIGHT / 60 - 4));
+      if (ends.every(end => end <= top)) {
+        ends = [];
+        cluster = [];
+      }
+      const free = ends.findIndex(end => end <= top);
+      const lane = free < 0 ? ends.length : free;
+      ends[lane] = top + size;
+      const slot = { top, size, lane, count: ends.length };
+      slots.set(course, slot);
+      cluster.push(slot);
+      if (free < 0) for (const member of cluster) member.count = ends.length;
+    }
+  }
+  return slots;
+}
+
+function updateWeekClock(now) {
+  const board = els.weekBoard;
+  if (board.hidden) return;
+  const stamp = localKey(now) + ":" + now.getHours() + ":" + now.getMinutes();
+  if (stamp === board.dataset.stamp) return;
+  board.dataset.stamp = stamp;
+  const { firstHour, lastHour } = board.dataset;
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const offset = (minutes / 60 - Number(firstHour)) * HOUR_HEIGHT;
+  const visible = offset >= 0 && minutes < Number(lastHour) * 60;
+  const line = board.querySelector(".week-now-line");
+  line.hidden = !visible;
+  const label = board.querySelector(".week-now-label");
+  label.hidden = !visible;
+  line.style.top = label.style.top = offset + "px";
+  label.textContent = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  for (const tick of board.querySelectorAll(".week-axis [data-hour]")) {
+    tick.style.visibility = visible && Math.abs(Number(tick.dataset.hour) * 60 - minutes) < 18 ? "hidden" : "";
+  }
+  for (const block of board.querySelectorAll(".week-block")) {
+    const current = Number(block.dataset.day) === now.getDay() &&
+      Number(block.dataset.from) <= minutes && minutes < Number(block.dataset.until);
+    if (current) {
+      const from = Number(block.dataset.from);
+      const until = Number(block.dataset.until);
+      block.style.setProperty("--elapsed", (minutes - from) * 100 / (until - from) + "%");
+      block.setAttribute("aria-current", "time");
+    } else {
+      block.removeAttribute("aria-current");
+      block.style.removeProperty("--elapsed");
+    }
+  }
+}
+
 function renderWeekGrid() {
+  const { scrollLeft, scrollTop } = els.weekView;
+  const previous = document.activeElement?.dataset?.gridCourse;
+  const now = new Date();
+  els.weekBoard.dataset.date = localKey(now);
+  delete els.weekBoard.dataset.stamp;
   els.weekBoard.replaceChildren();
   const courses = draftCourses.filter(
     (course) =>
@@ -749,8 +827,13 @@ function renderWeekGrid() {
   const startHour = Math.max(0, Math.min(8, Math.floor(Math.min(...starts) / 60)));
   const endHour = Math.min(24, Math.max(startHour + 6, Math.ceil(Math.max(...ends) / 60)));
   const height = (endHour - startHour) * HOUR_HEIGHT;
-  const monday = startOfWeek();
-  const todayKey = localKey(new Date());
+  const monday = startOfWeek(now);
+  const todayKey = localKey(now);
+  const slots = weekLayout(courses, startHour, height);
+  const lanes = Math.max(1, ...Array.from(slots.values(), slot => slot.count));
+  els.weekBoard.style.minWidth = Math.max(660, 52 + 7 * 48 * lanes) + "px";
+  els.weekBoard.dataset.firstHour = startHour;
+  els.weekBoard.dataset.lastHour = endHour;
 
   const head = document.createElement("div");
   head.className = "week-head";
@@ -782,12 +865,24 @@ function renderWeekGrid() {
   for (let hour = startHour; hour <= endHour; hour += 1) {
     const tick = document.createElement("span");
     tick.textContent = `${String(hour).padStart(2, "0")}:00`;
+    tick.dataset.hour = hour;
     tick.style.top = `${(hour - startHour) * HOUR_HEIGHT}px`;
     axis.append(tick);
   }
 
   const layer = document.createElement("div");
   layer.className = "week-layer";
+  const marker = document.createElement("div");
+  marker.className = "week-today-col";
+  marker.style.left = DAY_COLUMNS.indexOf(now.getDay()) * 100 / 7 + "%";
+  marker.style.width = 100 / 7 + "%";
+  const line = document.createElement("div");
+  line.className = "week-now-line";
+  marker.append(line);
+  layer.append(marker);
+  const label = document.createElement("time");
+  label.className = "week-now-label";
+  axis.append(label);
   courses.forEach((course) => {
     const column = DAY_COLUMNS.indexOf(Number(course.dayOfWeek));
     if (column < 0) return;
@@ -796,19 +891,27 @@ function renderWeekGrid() {
     const block = document.createElement("button");
     block.type = "button";
     block.className = "week-block";
-    block.classList.toggle("two-lines", endMinutes - startMinutes >= 58);
+    const { top, size, lane, count } = slots.get(course);
+    block.classList.toggle("two-lines", size >= 46);
+    block.classList.toggle("compact", size < 38);
+    block.classList.toggle("split", count > 1);
+    block.dataset.gridCourse = course.id;
+    block.dataset.day = course.dayOfWeek;
+    block.dataset.from = startMinutes;
+    block.dataset.until = endMinutes;
     const color = /^#[0-9a-fA-F]{6}$/.test(course.color || "") ? course.color : "#0a84ff";
     block.style.setProperty("--course-color", color);
-    block.style.left = `calc(${column} * (100% / 7) + 4px)`;
-    block.style.width = "calc(100% / 7 - 8px)";
-    block.style.top = `${((startMinutes - startHour * 60) / 60) * HOUR_HEIGHT + 2}px`;
-    block.style.height = `${Math.max(26, ((endMinutes - startMinutes) / 60) * HOUR_HEIGHT - 4)}px`;
+    block.style.left = `calc(${(column + lane / count) * 100 / 7}% + 3px)`;
+    block.style.width = `calc(${100 / (7 * count)}% - 6px)`;
+    block.style.top = top + "px";
+    block.style.height = size + "px";
     const title = document.createElement("strong");
     title.textContent = course.name;
     const meta = document.createElement("small");
     meta.textContent = `${course.startTime} · ${course.room || "地点未填写"}`;
     block.append(title, meta);
     block.title = `${DAY_NAMES[course.dayOfWeek]} ${course.startTime}–${course.endTime} ${course.name}${course.room ? ` · ${course.room}` : ""}`;
+    block.setAttribute("aria-label", block.title);
     block.addEventListener("click", () => focusCourseRow(course.id));
     layer.append(block);
   });
@@ -816,6 +919,13 @@ function renderWeekGrid() {
   chart.append(axis, layer);
   els.weekBoard.append(head, chart);
   els.weekBoard.style.setProperty("--hour-height", `${HOUR_HEIGHT}px`);
+  updateWeekClock(now);
+  if (previous) {
+    const focused = Array.from(layer.children).find(node => node.dataset.gridCourse === previous);
+    focused?.focus({ preventScroll: true });
+  }
+  els.weekView.scrollLeft = scrollLeft;
+  els.weekView.scrollTop = scrollTop;
 }
 
 /* ---------- image recognition ---------- */
@@ -899,10 +1009,43 @@ function noteAvailable(course, dateKey) {
   return date.getDay() === course.dayOfWeek && parseOnDate(date, course.startTime) - lead * 60_000 > Date.now();
 }
 
+function groupNotes() {
+  const byId = new Map((appData?.courses || []).map(course => [course.id, course]));
+  const active = [];
+  const expired = [];
+  for (const note of appData?.notes || []) {
+    if (note.deliveredAt) continue;
+    const course = byId.get(note.courseId);
+    const available = course && noteAvailable(course, note.targetDate);
+    (available ? active : expired).push(note);
+  }
+  active.sort((a, b) => a.targetDate.localeCompare(b.targetDate) ||
+    byId.get(a.courseId).startTime.localeCompare(byId.get(b.courseId).startTime));
+  expired.sort((a, b) => b.targetDate.localeCompare(a.targetDate));
+  return { byId, active, expired };
+}
+
+function openCourseNotes(date, id) {
+  const draft = Boolean(els.noteContent.value.trim());
+  if (!draft) els.noteDate.value = date;
+  switchSection("notes");
+  if (!draft) {
+    els.noteCourse.value = id;
+    els.addNoteBtn.disabled = addingNote || !els.noteCourse.value;
+  }
+  const matches = Array.from(els.noteList.children).filter(item =>
+    item.dataset.course === id && item.dataset.date === date);
+  for (const item of matches) item.classList.add("note-highlight");
+  matches[0]?.focus({ preventScroll: true });
+  matches[0]?.scrollIntoView({ block: "nearest" });
+  if (draft) showToast("已保留正在编辑的备注和原课程。");
+}
+
 function renderNoteCourseOptions() {
   const previous = els.noteCourse.value;
   syncDateQuickChips();
-  const courses = (appData?.courses || []).filter((course) => noteAvailable(course, els.noteDate.value));
+  const courses = (appData?.courses || []).filter(course => noteAvailable(course, els.noteDate.value))
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
   els.noteCourse.replaceChildren();
   if (!courses.length) {
     const option = document.createElement("option");
@@ -950,23 +1093,26 @@ async function addNote() {
 }
 
 function renderNotes() {
-  const byId = new Map((appData?.courses || []).map((course) => [course.id, course]));
-  const notes = (appData?.notes || []).filter((note) => !note.deliveredAt)
-    .sort((a, b) => a.targetDate.localeCompare(b.targetDate) ||
-      (byId.get(a.courseId)?.startTime || "").localeCompare(byId.get(b.courseId)?.startTime || ""));
-  els.noteCount.textContent = `${notes.length} 条`;
+  noteMinute = Math.floor(Date.now() / 60000);
+  const { byId, active, expired } = groupNotes();
+  els.noteCount.textContent = `${active.length} 条`;
+  els.expiredNotes.hidden = !expired.length;
+  els.expiredCount.textContent = `${expired.length} 条`;
   els.noteList.replaceChildren();
-  if (!notes.length) {
+  els.expiredNoteList.replaceChildren();
+  if (!active.length) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
     empty.innerHTML = '<span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5V8h5"/><path d="M9 12.5h6M9 16h4"/></svg></span><strong>还没有待提醒备注</strong><small>给明天的课写一条，提醒时会一起弹出</small>';
     els.noteList.append(empty);
-    return;
   }
-  for (const note of notes) {
+  for (const [index, note] of [...active, ...expired].entries()) {
     const course = byId.get(note.courseId);
     const item = document.createElement("div");
     item.className = "note-item";
+    item.tabIndex = -1;
+    item.dataset.course = note.courseId;
+    item.dataset.date = note.targetDate;
     const date = document.createElement("span");
     date.className = "note-date";
     date.title = note.targetDate;
@@ -975,7 +1121,7 @@ function renderNotes() {
     const body = document.createElement("div");
     body.className = "note-body";
     const title = document.createElement("strong");
-    const inactive = !course || !noteAvailable(course, note.targetDate);
+    const inactive = index >= active.length;
     title.textContent = (course ? course.startTime + " · " + course.name : "课程已删除") + (inactive ? " · 已失效" : "");
     const content = document.createElement("span");
     content.textContent = note.content;
@@ -990,7 +1136,7 @@ function renderNotes() {
       renderNotes();
     });
     item.append(date, body, remove);
-    els.noteList.append(item);
+    (inactive ? els.expiredNoteList : els.noteList).append(item);
   }
 }
 
@@ -1153,9 +1299,12 @@ els.heroPrimaryBtn.addEventListener("click", () => {
 });
 els.heroNoteBtn.addEventListener("click", () => {
   if (!els.noteContent.value.trim()) {
-    for (let i = 0; i <= 7; i++) {
-      const day = new Date();
-      day.setDate(day.getDate() + i);
+    const now = new Date();
+    const preferred = selectedWeekday == null ? 0 : (selectedWeekday - now.getDay() + 7) % 7;
+    const offsets = new Set([preferred, 0, 1, 2, 3, 4, 5, 6, 7]);
+    for (const offset of offsets) {
+      const day = new Date(now);
+      day.setDate(day.getDate() + offset);
       if (appData.courses.some((c) => noteAvailable(c, localKey(day)))) {
         els.noteDate.value = localKey(day);
         els.noteCourse.value = "";
@@ -1282,18 +1431,33 @@ window.classIsland.onDataChanged((data) => {
 });
 
 els.noteDate.value = tomorrowKey();
-renderTodayChip();
-renderNextClass();
-setInterval(() => {
+let noteMinute = null;
+let dashboardDate = localKey(new Date());
+function refreshClock() {
   if (document.hidden) return;
+  const now = new Date();
+  const date = localKey(now);
+  if (date !== dashboardDate) {
+    selectedWeekday = null;
+    dashboardDate = date;
+  }
   renderTodayChip();
   renderNextClass();
+  if (!appData) return;
   if (els.todaySection.classList.contains("active")) renderToday();
-  if (els.notesSection.classList.contains("active") && new Date().getSeconds() === 0) {
+  if (currentView === "grid" && els.scheduleSection.classList.contains("active")) {
+    if (els.weekBoard.dataset.date !== date) renderWeekGrid();
+    else updateWeekClock(now);
+  }
+  const minute = Math.floor(now.getTime() / 60000);
+  if (els.notesSection.classList.contains("active") && noteMinute !== minute) {
     renderNoteCourseOptions();
     renderNotes();
   }
-}, 1000);
+}
+refreshClock();
+setInterval(refreshClock, 1000);
+document.addEventListener("visibilitychange", refreshClock);
 window.classIsland.getData().then((data) => {
   appData = data;
   draftCourses = data.courses.map((course) => ({ ...course }));

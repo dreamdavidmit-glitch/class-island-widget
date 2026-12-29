@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0 — Live timetable
+
+- Show the upcoming lesson even during class. Open all notes on a lesson directly, keep unfinished text and its original course together, and separate expired notes from pending ones.
+- Lay out simultaneous courses side by side, tint the current weekday, and show a clock and progress inside the live timetable. Refresh dates at midnight without losing the scroll position.
+- Verify the installer on a fresh hosted Windows runner before uploading builds.
+
 ## 5.0.0 — Coast / 海岸
 
 - Redesign Today around a hand-drawn day/night coastline, the current class, time left, a selectable weekly chart and linked notes. Add a first-run path for manual entry or offline import.

@@ -32,6 +32,10 @@ jobs:
       - run: npm run test:manager
       - run: npm run build
       - run: npm run verify:package
+      - name: Check per-user installation, login toggle and clean uninstall
+        shell: pwsh
+        timeout-minutes: 5
+        run: ./scripts/verify-installed.ps1
       - name: Publish verified installer, portable launcher and checksums
         env:
           GH_TOKEN: ${{ github.token }}

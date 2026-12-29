@@ -305,6 +305,11 @@
                 <span id="noteCount" class="count-badge">0 条</span>
               </div>
               <div id="noteList" class="note-list"></div>
+              <details id="expiredNotes" class="expired-notes" hidden>
+                <summary>已失效 <span id="expiredCount"></span></summary>
+                <p>已过提醒时间或对应课程有变动。这里的备注不会触发提醒。</p>
+                <div id="expiredNoteList" class="note-list"></div>
+              </details>
             </article>
           </div>
         </section>

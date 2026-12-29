@@ -135,7 +135,8 @@ async function testManager() {
   // Keep real animation and IPC timers. The fixture calendar is Tuesday 09:30.
   await read(`(() => {
     const Calendar = Date;
-    const fixed = new Calendar(2026, 0, 6, 9, 30).getTime();
+    let fixed = new Calendar(2026, 0, 6, 9, 30).getTime();
+    window.qaSetTime = (d, h, m) => { fixed = new Calendar(2026, 0, d, h, m).getTime(); };
     window.Date = class extends Calendar {
       constructor(...args) { super(...(args.length ? args : [fixed])); }
       static now() { return fixed; }
@@ -272,6 +273,133 @@ async function testManager() {
   assert.deepEqual(await rowIds(), savedIds);
   assert.equal(await read("prompts.length"), 3);
   assert.equal(await read('document.querySelector("#saveState").textContent'), "已保存");
+  // Exercise the production UI through fresh IPC data. Check outcomes together
+  // so a regression in one page doesn't hide evidence from the other pages.
+  const inPage = (fn, ...args) => read("(" + fn + ")(..." + JSON.stringify(args) + ")");
+  const deleted = [];
+  ipcMain.handle("note:delete", (_, id) => {
+    deleted.push(id);
+    data.notes = data.notes.filter(note => note.id !== id);
+    return data;
+  });
+  data.courses.push(
+    { ...english, id: "chem", name: "化学", dayOfWeek: 4 },
+    { ...english, id: "music", name: "音乐", dayOfWeek: 4, startTime: "13:00", endTime: "14:00" },
+    ...["物理", "生物"].map((name, i) => ({
+      ...english, id: "clash-" + i, name, dayOfWeek: 0, startTime: "09:30", endTime: "10:30"
+    }))
+  );
+  data.notes.push(
+    { ...data.notes[0], id: "canvas", content: "带画布" },
+    { ...data.notes[0], id: "expired", targetDate: "2025-12-30", content: "过期作业" }
+  );
+  await read("qaSetTime(6, 8, 30)");
+  wc.send("data:changed", data);
+  await until('document.querySelectorAll("#courseRows tr").length === 7 && els.heroTitle.textContent === "数学"');
+  await nav("today");
+  const status = await inPage(() => [...els.todayList.querySelectorAll(".today-item")].map(row => [
+    row.querySelector(".today-body strong").textContent, row.querySelector(".today-tag").textContent
+  ]));
+  const stat = await read("els.statNotes.textContent");
+  await click(chart + '[data-weekday="4"]');
+  await click("#heroNoteBtn");
+  const binding = () => read("[els.noteDate.value, els.noteCourse.value, els.noteContent.value]");
+  const fromThursday = await binding();
+  const notes = await inPage(() => {
+    const expired = document.querySelector("#expiredNoteList");
+    return {
+      count: els.noteCount.textContent,
+      active: [...els.noteList.querySelectorAll(".note-body span")].map(e => e.textContent).sort(),
+      inactive: expired?.textContent.includes("过期作业") ?? false
+    };
+  });
+
+  // Give the draft an explicit date and a non-default course. Picking a
+  // different weekday must not silently reassign this unsent text.
+  await click('#noteDateQuicks [data-days="2"]');
+  await inPage(() => {
+    els.noteCourse.value = "music";
+    els.noteCourse.dispatchEvent(new Event("change", { bubbles: true }));
+    els.noteContent.value = "带乐谱";
+    els.noteContent.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const draft = await binding();
+  await nav("today");
+  await click(chart + '[data-weekday="0"]');
+  await click("#heroNoteBtn");
+  const preserved = await binding();
+  const canDelete = await inPage(() => {
+    const button = document.querySelector("#expiredNoteList .note-delete");
+    if (!button) return false;
+    const details = button.closest("details");
+    if (details && !details.open) details.querySelector("summary").click();
+    if (!button.getClientRects().length || button.disabled) return false;
+    button.click();
+    return true;
+  });
+  if (canDelete) await until('!document.querySelector("#expiredNoteList .note-delete")');
+  const remaining = await read('[els.noteCount.textContent, els.statNotes.textContent, els.noteCourse.value, els.noteContent.value]');
+
+  await nav("schedule");
+  await click("#viewGridBtn");
+  await read('Promise.all(els.scheduleSection.getAnimations().map(a => a.finished)).then(() => true)');
+  const hitTargets = await inPage(() => {
+    const blocks = [...document.querySelectorAll(".week-block")].filter(b => ["物理", "生物"].includes(b.querySelector("strong").textContent));
+    blocks[0]?.scrollIntoView({ block: "center", behavior: "instant" });
+    return blocks.map(block => {
+      const r = block.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return [block.querySelector("strong").textContent, r.width > 0 && r.height > 0 && hit?.closest(".week-block") === block];
+    }).sort();
+  });
+
+  // Compare rendered pixels to actual day headings and hour ticks, not to
+  // CSS variables or the renderer's date helpers. Do not leave the grid:
+  // navigating would force a redraw and mask a stale midnight view.
+  const clocks = [];
+  async function checkClock(day, hour, minute, column) {
+    await inPage((d, h, m) => qaSetTime(d, h, m), day, hour, minute);
+    const hhmm = [hour, minute].map(x => String(x).padStart(2, "0")).join(":");
+    await until("els.heroClock.textContent === " + JSON.stringify(hhmm));
+    clocks.push(await inPage((idx, h, m) => {
+      const days = [...document.querySelectorAll(".week-day")];
+      const bounds = days[idx].getBoundingClientRect();
+      const ticks = [...document.querySelectorAll(".week-axis span")];
+      const tick = ticks.find(e => parseInt(e.textContent, 10) === h);
+      const interval = ticks[1].offsetTop - ticks[0].offsetTop;
+      const y = tick.parentElement.getBoundingClientRect().top + tick.offsetTop + interval * m / 60;
+      const matches = (selector, line) => {
+        const nodes = document.querySelectorAll(selector);
+        if (nodes.length !== 1 || !nodes[0].checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+        const rect = nodes[0].getBoundingClientRect();
+        const inColumn = rect.width > 0 && rect.left >= bounds.left - 3 && rect.right <= bounds.right + 3 &&
+          Math.abs((rect.left + rect.right) / 2 - (bounds.left + bounds.right) / 2) <= 4;
+        return inColumn && (line ? Math.abs(rect.top - y) <= 3 : rect.height >= interval);
+      };
+      return {
+        monday: days[0].querySelector("small").textContent,
+        today: days.filter(d => d.classList.contains("today")).map(d => d.querySelector("small").textContent),
+        highlight: matches(".week-today-col", false), now: matches(".week-now-line", true)
+      };
+    }, column, hour, minute));
+  }
+  await checkClock(6, 8, 30, 1);
+  await checkClock(6, 8, 45, 1);
+  await checkClock(11, 9, 15, 6);
+  await checkClock(12, 10, 30, 0);
+
+  assert.deepEqual({ status, stat, notes, canDelete, deleted, remaining, fromThursday, draft, preserved, hitTargets, clocks }, {
+    status: [["数学", "上课中"], ["美术", "下一节"]],
+    stat: "2",
+    notes: { count: "2 条", active: ["带画布", "带画笔"].sort(), inactive: true },
+    canDelete: true, deleted: ["expired"], remaining: ["2 条", "2", "music", "带乐谱"],
+    fromThursday: ["2026-01-08", "chem", ""],
+    draft: ["2026-01-08", "music", "带乐谱"], preserved: ["2026-01-08", "music", "带乐谱"],
+    hitTargets: [["物理", true], ["生物", true]].sort(),
+    clocks: [[5, 6], [5, 6], [5, 11], [12, 12]].map(([monday, today]) => ({
+      monday: "1/" + monday, today: ["1/" + today], highlight: true, now: true
+    }))
+  });
   assert.deepEqual([...errors, ...await read("qaErrors")], []);
   console.log("Manager passed:", JSON.stringify({
     electron: process.versions.electron, layouts, themes: backgrounds.size,

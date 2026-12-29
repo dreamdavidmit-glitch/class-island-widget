@@ -38,7 +38,7 @@
   </tr>
 </table>
 
-**5.0 · Coast** — [Get a main-branch build](https://github.com/dreamdavidmit-glitch/class-island-widget/actions/workflows/ci.yml). Sign in to GitHub, open a successful main run and download ClassIsland-Windows-x64 under Artifacts. Builds expire after 14 days. Published releases may be older.
+**5.1 · Coast** — [Get a main-branch build](https://github.com/dreamdavidmit-glitch/class-island-widget/actions/workflows/ci.yml). Sign in to GitHub, open a successful main run and download ClassIsland-Windows-x64 under Artifacts. Builds expire after 14 days. Published releases may be older.
 
 ## From screenshot to reminder
 
@@ -50,7 +50,7 @@ No cloud account. No timetable upload. No Python or separate Tesseract installat
 
 ## What it does
 
-- Today shows the current or next lesson, room, teacher, time left and linked notes beside a lighthouse that changes with the theme. Select a weekday on the progress chart to inspect another day.
+- Today shows the current or next lesson, room, teacher, time left and linked notes beside a lighthouse that changes with the theme. Select a weekday on the progress chart to inspect another day. Open a lesson’s notes without losing a draft in progress.
 - Alerts wait their turn. Choose 知道了 to dismiss just the active alert.
 - Reads Chinese and English weekday headers and time-grid schedules.
 - Extracts exact ranges such as `09:15–10:20`, not only numbered periods.
@@ -59,7 +59,7 @@ No cloud account. No timetable upload. No Python or separate Tesseract installat
 - Hovering opens quick actions (idle, break, or in class) after a short intent delay; hover pauses auto-dismissal without stopping the class clock; the transparent area around the capsule is click-through.
 - Between nearby classes the island shows a 课间 countdown: next course, start time, room, and mm:ss until class starts.
 - Switch the manager between light, dark, and auto themes, pick one of five accent colors, and preview the island live on the settings page.
-- Toggle between the editable list and a weekly timetable grid with today's column highlighted; click a block to jump to its row.
+- Toggle between the editable list and a weekly timetable grid with a live clock and side-by-side overlapping lessons. Click a block to jump to its row.
 - Choose from four local reminder chimes (经典 / 玻璃 / 木琴 / 极光), previewed in settings.
 - Adjust island opacity (70–100%) and alert dwell time (5–30 seconds) in settings.
 - Shows a compact progress bar and remaining time during class.
