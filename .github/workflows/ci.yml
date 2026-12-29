@@ -6,35 +6,37 @@ on:
   pull_request:
   workflow_dispatch:
 
-jobs:
-  test:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm test
+permissions:
+  contents: read
 
-  build:
-    if: github.event_name != 'pull_request'
-    needs: test
+jobs:
+  windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run test:ocr
+      - run: npm run test:widget
+      - run: npm run test:manager
       - run: npm run build
-      - uses: actions/upload-artifact@v4
+      - run: npm run verify:package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
         with:
           name: ClassIsland-Windows-x64
-          path: dist/ClassIsland.exe
+          path: |
+            dist/ClassIsland.exe
+            dist/ClassIsland-Setup-x64.exe
+            dist/SHA256SUMS.txt
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error

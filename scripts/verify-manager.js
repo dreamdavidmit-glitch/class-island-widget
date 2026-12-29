@@ -1,0 +1,249 @@
+// Run with node scripts/verify-manager.js. Load the real renderer and preload;
+// only the main-process services (including OCR) and native dialogs are fakes.
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { setTimeout: wait } = require("node:timers/promises");
+
+if (!process.versions.electron) {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "class-island-manager-qa-"));
+  try {
+    const env = { ...process.env, CLASS_ISLAND_MANAGER_QA: profile };
+    delete env.ELECTRON_RUN_AS_NODE;
+    const child = spawnSync(require("electron"), [__filename], {
+      env, stdio: "inherit", windowsHide: true, timeout: 90_000
+    });
+    if (child.error) throw child.error;
+    process.exitCode = child.status ?? 1;
+  } finally {
+    // Chromium can hold file handles until Electron exits on Windows.
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  }
+  return;
+}
+
+const { app, BrowserWindow, ipcMain } = require("electron");
+if (!process.env.CLASS_ISLAND_MANAGER_QA) {
+  console.error("Run this test with node scripts/verify-manager.js");
+  app.exit(1);
+  return;
+}
+app.setPath("userData", process.env.CLASS_ISLAND_MANAGER_QA);
+// Pin device pixels to CSS pixels, independent of Windows display scaling.
+app.commandLine.appendSwitch("force-device-scale-factor", "1");
+app.commandLine.appendSwitch("mute-audio");
+
+async function testManager() {
+  const english = {
+    id: "english", name: "English", dayOfWeek: 1, startTime: "08:00", endTime: "09:00",
+    room: "306", teacher: "Lin", color: "#30d158"
+  };
+  const data = {
+    courses: [
+      english,
+      { ...english, id: "math", name: "数学", dayOfWeek: 2 },
+      { ...english, id: "art", name: "美术", dayOfWeek: 2, startTime: "10:00", endTime: "11:00" }
+    ],
+    notes: [{ id: "note", courseId: "art", targetDate: "2026-01-06", content: "带画笔" }],
+    settings: {
+      theme: "light", accent: "blue", soundEnabled: true, reminderPlan: "10,5",
+      shortcuts: { toggleWidget: "Ctrl+Alt+I", openSchedule: "Ctrl+Alt+S", addNote: "Ctrl+Alt+N" }
+    },
+    startup: { available: false, enabled: false, message: "QA" }
+  };
+  const errors = [], settingsWrites = [], courseWrites = [], recognitions = [];
+  let notifications = 0;
+  ipcMain.handle("data:get", () => data);
+  ipcMain.handle("shortcuts:status", () => ({ toggleWidget: { registered: true } }));
+  ipcMain.handle("notification:test", () => { notifications++; });
+  ipcMain.handle("settings:update", (_, settings) => {
+    settingsWrites.push(settings);
+    data.settings = { ...data.settings, ...settings };
+    return data;
+  });
+  ipcMain.handle("schedule:save", (_, courses) => {
+    courseWrites.push(courses);
+    data.courses = courses;
+    return data;
+  });
+  ipcMain.handle("image:choose", () => ({
+    name: "fixture.png", path: "memory:fixture",
+    previewUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+  }));
+  ipcMain.handle("ocr:recognize", (_, imagePath) => {
+    recognitions.push(imagePath);
+    return {
+      courses: ["ocr-1", "ocr-2"].map(id => ({ ...english, id, color: "#ff9f0a" })),
+      rawText: "English x2", warnings: ["检查重复候选"]
+    };
+  });
+
+  const win = new BrowserWindow({
+    width: 1080, height: 780, frame: false, show: false, skipTaskbar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "../src/main/preload.js"),
+      offscreen: true, partition: "manager-qa", backgroundThrottling: false,
+      sandbox: true, contextIsolation: true, nodeIntegration: false
+    }
+  });
+  const wc = win.webContents;
+  wc.on("console-message", (event) => {
+    if (event.level === "error") errors.push(event.message);
+  });
+  wc.on("preload-error", (_event, _path, error) => errors.push(error.message));
+  const read = code => wc.executeJavaScript(code);
+  const click = selector => read(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const nav = section => click(`.nav-button[data-section="${section}"]`);
+  async function until(code) {
+    const deadline = Date.now() + 5000;
+    do {
+      if (await read(code)) return;
+      await wait(25);
+    } while (Date.now() < deadline);
+    const viewport = await read("[innerWidth, innerHeight, devicePixelRatio]");
+    throw new Error(`Timeout: ${code}; viewport=${viewport}; renderer errors: ${errors.join("; ")}`);
+  }
+
+  await win.loadFile(path.join(__dirname, "../src/manager/index.html"));
+  await until('document.querySelectorAll("#courseRows tr").length === 3');
+  await read("document.fonts.ready.then(() => true)");
+  // Keep real animation and IPC timers. The fixture calendar is Tuesday 09:30.
+  await read(`(() => {
+    const Calendar = Date;
+    const fixed = new Calendar(2026, 0, 6, 9, 30).getTime();
+    window.Date = class extends Calendar {
+      constructor(...args) { super(...(args.length ? args : [fixed])); }
+      static now() { return fixed; }
+    };
+    window.prompts = [];
+    window.confirm = message => { prompts.push(message); return true; };
+    window.qaErrors = [];
+    window.addEventListener("unhandledrejection", event => qaErrors.push(String(event.reason)));
+    window.addEventListener("error", event => qaErrors.push(event.message));
+  })()`);
+  assert.deepEqual(await read("Object.keys(els).filter(key => !els[key])"), []);
+  const backgrounds = new Set();
+  let layouts = 0;
+  for (const theme of ["light", "dark"]) {
+    data.settings.theme = theme;
+    wc.send("data:changed", data);
+    await until(`document.documentElement.dataset.theme === "${theme}" &&
+      document.querySelector("#heroTitle").textContent === "美术"`);
+    backgrounds.add(await read("getComputedStyle(document.body).backgroundColor"));
+    for (const [width, height] of [[760, 520], [920, 650], [1055, 700], [1056, 780], [1440, 900]]) {
+      win.setContentSize(width, height);
+      await until(`innerWidth === ${width} && innerHeight === ${height}`);
+      for (const section of ["today", "schedule", "notes", "settings"]) {
+        await nav(section);
+        const layout = await read(`(async () => {
+          const active = document.querySelector(".section.active");
+          await Promise.all(active.getAnimations().map(a => a.finished));
+          const root = document.documentElement;
+          const table = document.querySelector("#listView");
+          return {
+            visible: [...document.querySelectorAll(".section")].filter(e => e.offsetHeight > 0).map(e => e.id),
+            current: [...document.querySelectorAll('.nav-button[aria-current="page"]')].map(e => e.dataset.section),
+            overflow: Math.max(root.scrollWidth, document.body.scrollWidth) - root.clientWidth,
+            tableOverflow: table.scrollWidth - table.clientWidth
+          };
+        })()`);
+        assert.deepEqual(layout, {
+          visible: [section + "Section"], current: [section], overflow: 0, tableOverflow: 0
+        }, `${theme} ${width}×${height} ${section}: ${JSON.stringify(layout)}`);
+        layouts++;
+      }
+    }
+    const shot = await wc.capturePage();
+    assert.ok(!shot.isEmpty() && shot.toBitmap().some((v, i) => i % 4 !== 3 && v > 120), theme + " paint");
+  }
+  assert.equal(backgrounds.size, 2, "theme must change the actual background");
+
+  await nav("today");
+  const chart = "#weekChart button";
+  assert.deepEqual(await read(`[...document.querySelectorAll("${chart}")].map(b =>
+    [b.dataset.weekday, b.ariaLabel, b.ariaPressed, parseFloat(getComputedStyle(b.firstChild, "::after").height)])`),
+    ["一", "二", "三", "四", "五", "六", "日"].map((day, i) => {
+      const count = [1, 2, 0, 0, 0, 0, 0][i];
+      return [String((i + 1) % 7), `周${day} · ${count} 节`, String(i === 1), count * 30];
+    }));
+  assert.equal(await read('document.querySelector("#weekProgressLabel").textContent'), "已上 2 / 3 节");
+  assert.match(await read('document.querySelector("#todayList").textContent'), /带画笔/);
+  await click(chart + '[data-weekday="0"]');
+  assert.equal(await read('!document.querySelector("#todayEmpty").hidden && document.querySelector("#todayCount").textContent'), "0 节");
+  await read(`document.querySelector('#weekChart [data-weekday="1"]').focus(); document.activeElement.click()`);
+  assert.deepEqual(await read(`[document.activeElement.dataset.weekday, document.activeElement.ariaPressed,
+    document.querySelector("#timelineTitle").textContent, document.querySelector(".today-body strong").textContent]`),
+    ["1", "true", "周一课程", "English"]);
+  await read(`document.querySelector('#todayList [role="button"][tabindex="0"]')
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  await until('document.body.dataset.section === "schedule" && document.querySelector("#courseRows .row-flash")?.dataset.courseId === "english"');
+  assert.equal(await read(`[...document.querySelectorAll("#courseRows :is(input, select, button)")].every(e => e.ariaLabel)`), true);
+  await click("#viewGridBtn");
+  assert.equal(await read('document.querySelector("#viewGridBtn").ariaSelected === "true" && document.querySelectorAll(".week-block").length'), 3);
+  await click("#addCourseBtn");
+  await until('document.activeElement === document.querySelector("#courseRows tr:last-child input")');
+  assert.equal(await read('document.querySelector("#viewListBtn").ariaSelected'), "true");
+  await click("#saveCoursesBtn");
+  assert.match(await read('document.querySelector("#toast").textContent'), /课程名称/);
+  await click("#resetCourses");
+  const rowIds = () => read('[...document.querySelectorAll("#courseRows tr")].map(row => row.dataset.courseId)');
+  const savedIds = data.courses.map(c => c.id);
+  assert.deepEqual(await rowIds(), savedIds);
+  assert.equal(await read('document.querySelector("#saveState").textContent'), "已保存");
+
+  await click("#importDetails summary");
+  await click("#chooseImageBtn");
+  await until('!document.querySelector("#recognizeBtn").disabled && document.querySelector("#imagePreview").naturalWidth > 0');
+  await click("#recognizeBtn");
+  await until('document.querySelector("#rawText").textContent === "English x2"');
+  assert.deepEqual(recognitions, ["memory:fixture"]);
+  assert.deepEqual(await rowIds(), ["english", "ocr-2"], "reuse a saved ID at most once");
+  assert.equal(await read('document.querySelector("#conflictBox").hidden'), false);
+  assert.deepEqual(courseWrites, [], "invalid edits and OCR must never auto-save");
+
+  await nav("settings");
+  await click('#themeSeg [data-theme="light"]');
+  await click("#soundEnabled");
+  await read(`(() => {
+    const plan = document.querySelector("#reminderPlan");
+    plan.value = "0";
+    for (const name of ["input", "change"]) plan.dispatchEvent(new Event(name, { bubbles: true }));
+  })()`);
+  await click("#testNotificationBtn");
+  assert.match(await read('document.querySelector("#toast").textContent'), /请先保存/);
+  assert.equal(notifications, 0);
+  assert.equal(await read('document.querySelector("#saveState[role=status]").textContent'), "课表和设置未保存");
+  wc.send("data:changed", { ...data, startup: { ...data.startup, message: "同步完成" } });
+  await until('document.querySelector("#startupHint").textContent === "同步完成"');
+  assert.deepEqual(await rowIds(), ["english", "ocr-2"]);
+  assert.deepEqual(await read(`[document.querySelector("#soundEnabled").checked,
+    document.querySelector("#reminderPlan").value, document.querySelector(".preview-eyebrow").textContent,
+    document.querySelector('#themeSeg [aria-checked="true"]').dataset.theme]`), [false, "0", "现在上课", "light"]);
+  await click("#saveSettingsBtn");
+  await until('!document.querySelector("#saveSettingsBtn").disabled && document.querySelector("#saveState").textContent === "课表未保存"');
+  assert.equal(settingsWrites.length, 1);
+  assert.equal(settingsWrites[0].soundEnabled, false);
+  assert.equal(settingsWrites[0].reminderPlan, "0");
+  assert.ok(!Object.hasOwn(settingsWrites[0], "launchAtLogin"));
+  await click("#testNotificationBtn");
+  await until('document.querySelector("#toast").textContent.includes("已发送静音")');
+  assert.equal(notifications, 1);
+  await nav("schedule");
+  await click("#resetCourses");
+  assert.deepEqual(await rowIds(), savedIds);
+  assert.equal(await read("prompts.length"), 3);
+  assert.equal(await read('document.querySelector("#saveState").textContent'), "已保存");
+  assert.deepEqual([...errors, ...await read("qaErrors")], []);
+  console.log("Manager passed:", JSON.stringify({
+    electron: process.versions.electron, layouts, themes: backgrounds.size,
+    chart: 7, mockOcr: recognitions.length, settingsWrites: settingsWrites.length, notifications
+  }));
+  win.destroy();
+}
+
+app.whenReady().then(testManager).then(() => app.exit(0)).catch(error => {
+  console.error(error);
+  app.exit(1);
+});

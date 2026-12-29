@@ -7,6 +7,7 @@ function on(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld("classIsland", {
+  paddedWidget: true,
   getData: () => ipcRenderer.invoke("data:get"),
   saveCourses: (courses) => ipcRenderer.invoke("schedule:save", courses),
   addNote: (note) => ipcRenderer.invoke("note:add", note),
@@ -16,6 +17,7 @@ contextBridge.exposeInMainWorld("classIsland", {
   recognizeImage: (imagePath) => ipcRenderer.invoke("ocr:recognize", imagePath),
   openManager: (section) => ipcRenderer.invoke("manager:open", section),
   closeManager: () => ipcRenderer.invoke("manager:close"),
+  toggleManagerMaximize: () => ipcRenderer.invoke("manager:maximize"),
   hideWidget: () => ipcRenderer.invoke("widget:hide"),
   setWidgetMode: (mode) => ipcRenderer.invoke("widget:mode", mode),
   testNotification: () => ipcRenderer.invoke("notification:test"),

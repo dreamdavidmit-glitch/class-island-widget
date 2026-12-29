@@ -8,49 +8,108 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <svg class="symbols" width="0" height="0" aria-hidden="true">
+      <symbol id="waves" viewBox="0 0 24 20">
+        <circle class="beacon" cx="15.5" cy="4" r="2.6" />
+        <path d="M2 9.5Q5 6.5 9 9.5T16 9.5T22 9.5M2 15Q5 12 9 15T16 15T22 15" />
+      </symbol>
+      <symbol id="pin" viewBox="0 0 20 20">
+        <path d="M16.5 8c0 4.8-6.5 10-6.5 10S3.5 12.8 3.5 8a6.5 6.5 0 0 1 13 0Z" /><circle cx="10" cy="8" r="2.2" />
+      </symbol>
+      <symbol id="calendar" viewBox="0 0 20 20">
+        <rect x="2.5" y="4.5" width="15" height="13" rx="3" /><path d="M6.5 2v5m7-5v5m-11 2.5h15M6 13h3" />
+      </symbol>
+      <symbol id="edit" viewBox="0 0 20 20">
+        <path d="M4.2 12.3 14 2.5a2.5 2.5 0 0 1 3.5 3.6L7.7 15.9l-5 1.4 1.5-5ZM12.1 4.4l3.5 3.5M11.2 17.3H18" />
+      </symbol>
+    </svg>
     <main id="widget" class="widget" data-mode="idle" data-tone="calm">
-      <section id="island" class="island drag-region" aria-label="课程提醒灵动岛">
-        <div class="idle-view">
-          <span id="statusDot" class="status-dot" aria-hidden="true"></span>
+      <section id="island" class="island" tabindex="0" aria-label="课程提醒灵动岛，按回车打开课表，Esc 收起" aria-keyshortcuts="Enter Escape">
+        <svg class="coast" viewBox="0 0 540 52" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 46C100 25 196 60 325 34S490 4 540 14V52H0Z" />
+          <path d="M0 35C114 12 218 58 355 40S460 14 540 29V52H0Z" />
+          <path d="M0 48C131 28 230 64 367 42S470 24 540 35" />
+        </svg>
+
+        <div class="idle-view" data-view="idle">
+          <img class="idle-app drag-handle" src="../../assets/app-icon.png" alt="" draggable="false" title="拖动灵动岛" />
           <strong id="miniTitle">Class Island</strong>
           <span id="miniTime">待设置</span>
         </div>
-        <div class="class-view">
-          <div class="class-line">
-            <span class="live-badge"><i></i>上课中</span>
+
+        <div class="class-view" data-view="class" inert>
+          <div class="lesson-title">
+            <span class="live-badge drag-handle" title="拖动灵动岛"><i class="light"></i>上课中</span>
             <strong id="activeCourse">课程</strong>
-            <span id="classRemaining">剩余 --</span>
           </div>
-          <div class="class-track" aria-label="课程进度"><span id="classTrackFill"></span></div>
-          <div class="class-meta"><span id="classRoom">地点未填写</span><span id="classClock">--:-- — --:--</span></div>
+          <span id="classRemaining" class="timer"><small>剩余 </small><b id="classDigits">--:--</b></span>
+          <div class="lesson-meta">
+            <svg class="icon" aria-hidden="true"><use href="#pin" /></svg>
+            <span id="classRoom">地点未填写</span>
+            <span id="classClock">--:-- — --:--</span>
+          </div>
+          <div class="class-track" role="progressbar" aria-label="课程进度"><span id="classTrackFill"></span></div>
         </div>
-        <div class="alert-view no-drag">
-          <div class="alert-icon" aria-hidden="true">
+
+        <div class="break-view" data-view="break" inert>
+          <div class="lesson-title">
+            <span class="break-badge drag-handle" title="拖动灵动岛">
+              <svg class="icon tide" aria-hidden="true"><use href="#waves" /></svg>课间
+            </span>
+            <strong id="breakCourse">下一节</strong>
+          </div>
+          <div class="timer"><small>距上课</small><b id="breakCountdown">--:--</b></div>
+          <div class="lesson-meta">
+            <svg class="icon" aria-hidden="true"><use href="#pin" /></svg>
+            <span id="breakMeta"></span><span id="breakTeacher"></span>
+          </div>
+          <div class="break-track" role="progressbar" aria-label="课间进度"><span id="breakTrackFill"></span></div>
+        </div>
+
+        <div class="alert-view" data-view="alert" inert>
+          <div class="alert-icon drag-handle" title="拖动灵动岛" aria-hidden="true">
             <svg class="alert-ring" viewBox="0 0 52 52">
               <circle class="alert-ring-track" cx="26" cy="26" r="24" />
               <circle id="alertRingFill" class="alert-ring-fill" cx="26" cy="26" r="24" />
             </svg>
-            <span class="alert-glyph">♪</span>
+            <img src="../../assets/app-icon.png" alt="" draggable="false" />
           </div>
-          <div class="alert-copy">
-            <span id="alertEyebrow" class="alert-eyebrow">10 MINUTES · 课前提醒</span>
+          <div class="alert-copy" role="alert" aria-atomic="true">
+            <div class="alert-label">
+              <i class="light"></i><span id="alertEyebrow">课前提醒</span>
+              <span class="pause-label">暂停收起</span>
+            </div>
             <strong id="alertCourse">课程提醒</strong>
             <span id="alertMeta">即将开始</span>
-            <span id="alertNote" class="alert-note"></span>
+            <span id="alertNote"></span>
           </div>
-          <button id="alertOpenBtn" type="button">查看课表</button>
+          <div class="alert-actions">
+            <button id="dismissBtn" type="button" title="收起本次提醒 (Esc)">
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m3 10 4.5 4.5L17 5" /></svg>知道了
+            </button>
+            <button id="alertOpenBtn" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#calendar" /></svg>查看课表
+            </button>
+          </div>
         </div>
-        <div class="peek-view no-drag">
+
+        <div class="peek-view" data-view="peek" inert>
           <div class="peek-copy">
-            <span id="peekEyebrow">NEXT · 下一节</span>
+            <div class="peek-label">
+              <svg class="icon tide drag-handle" aria-hidden="true" title="拖动灵动岛"><use href="#waves" /></svg>
+              <span id="peekEyebrow">下一节</span>
+            </div>
             <strong id="peekCourse">还没有课程</strong>
             <span id="peekMeta">双击打开课表管理</span>
+            <span id="peekDetail"></span>
           </div>
           <div class="peek-actions">
-            <button id="noteBtn" type="button">明日备注</button>
-            <button id="manageBtn" type="button">课表管理</button>
-            <button id="hideBtn" class="close-button" type="button" title="隐藏悬浮窗" aria-label="隐藏悬浮窗">×</button>
+            <button id="manageBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#calendar" /></svg>课表管理</button>
+            <button id="noteBtn" type="button"><svg class="icon" aria-hidden="true"><use href="#edit" /></svg>明日备注</button>
           </div>
+          <button id="hideBtn" class="close-button" type="button" title="隐藏灵动岛，可从托盘重新显示" aria-label="隐藏灵动岛">
+            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10m0-10-10 10" /></svg>
+          </button>
         </div>
       </section>
       <audio id="alertSound" preload="auto" src="../../assets/sounds/class-chime.wav"></audio>

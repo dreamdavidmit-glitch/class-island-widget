@@ -1,9 +1,14 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
+const { REMINDER_PRESETS } = require("../shared/reminder-plan");
 const { DEFAULT_PERIODS } = require("../shared/default-periods");
 const { localDateKey } = require("../shared/time-utils");
 const { DEFAULT_SHORTCUTS, normalizeShortcuts } = require("../shared/shortcuts");
+
+const THEMES = ["light", "dark", "auto"];
+const ACCENTS = ["blue", "violet", "teal", "amber", "rose"];
+const ALERT_SOUNDS = ["class-chime", "glass", "marimba", "aurora"];
 
 const DEFAULT_DATA = {
   version: 1,
@@ -15,8 +20,13 @@ const DEFAULT_DATA = {
     reminderMinutes: 10,
     alertSeconds: 10,
     islandOpacity: 0.94,
+    theme: "light",
+    accent: "blue",
+    alertSound: "class-chime",
     alwaysOnTop: true,
-    launchAtLogin: true,
+    launchAtLogin: false,
+    reminderPlan: "10,5",
+    soundEnabled: true,
     shortcuts: DEFAULT_SHORTCUTS
   }
 };
@@ -30,15 +40,43 @@ class ScheduleStore extends EventEmitter {
   }
 
   async load() {
+    const read = async (file) => {
+      const raw = await fs.readFile(file, "utf8");
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed?.courses) || (parsed.version != null && parsed.version !== 1)) {
+        throw new Error("课表文件格式或版本不受支持，请保留原文件。");
+      }
+      if (parsed.courses.some((c) => !c || !normalizeTime(c.startTime) || !normalizeTime(c.endTime) ||
+          !Number.isInteger(c.dayOfWeek) || c.dayOfWeek < 0 || c.dayOfWeek > 6) ||
+          (parsed.delivered != null && (Array.isArray(parsed.delivered) || typeof parsed.delivered !== "object")) ||
+          (parsed.notes != null && !Array.isArray(parsed.notes))) {
+        throw new Error("课表存在无效的星期、时间或提醒记录，原文件已保留：" + file);
+      }
+      const result = normalizeData(parsed);
+      if (result.courses.length !== parsed.courses.length) throw new Error("课表包含无效课程。");
+      return result;
+    };
     try {
-      const parsed = JSON.parse(await fs.readFile(this.filePath, "utf8"));
-      this.data = normalizeData(parsed);
+      this.data = await read(this.filePath);
     } catch (error) {
-      if (error.code !== "ENOENT") console.warn(`读取课表数据失败：${error.message}`);
-      this.data = structuredClone(DEFAULT_DATA);
-      await this.save();
+      if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+      try {
+        this.data = await read(this.filePath + ".bak");
+      } catch (backupError) {
+        if (error.code === "ENOENT" && backupError.code === "ENOENT") {
+          await this.writeAtomic(this.data, false);
+          this.isNew = true;
+          return this.snapshot();
+        }
+        throw new Error("课表读取失败，已保留文件：" + this.filePath, { cause: error });
+      }
+      if (error.code !== "ENOENT") {
+        await fs.copyFile(this.filePath, this.filePath + ".damaged-" + Date.now());
+      }
+      await this.writeAtomic(this.data, false);
+      this.recovered = true;
     }
-    this.pruneDelivered();
+    this.pruneDelivered(this.data);
     return this.snapshot();
   }
 
@@ -46,26 +84,49 @@ class ScheduleStore extends EventEmitter {
     return structuredClone(this.data);
   }
 
-  async replaceCourses(courses) {
-    this.data.courses = normalizeCourses(courses);
-    return this.commit();
+  replaceCourses(courses) {
+    const normalized = normalizeCourses(courses);
+    if (!Array.isArray(courses) || normalized.length !== courses.length ||
+        new Set(normalized.map((item) => item.id)).size !== courses.length ||
+        normalized.some((item) => item.endTime <= item.startTime) ||
+        courses.some((item) => !normalizeTime(item.startTime) || !normalizeTime(item.endTime))) {
+      throw new Error("请检查课程名、重复编号和起止时间。");
+    }
+    return this.commit((data) => {
+      const byId = new Map(normalized.map((c) => [c.id, c]));
+      const changed = new Set(data.courses.filter((old) => {
+        const next = byId.get(old.id);
+        return !next || next.startTime !== old.startTime || next.dayOfWeek !== old.dayOfWeek;
+      }).map((c) => c.id));
+      for (const key of Object.keys(data.delivered)) {
+        const match = /^\d{4}-\d{2}-\d{2}:(.+):island:\d+$/.exec(key);
+        if (match && changed.has(match[1])) delete data.delivered[key];
+      }
+      data.courses = normalized;
+    });
   }
 
-  async setSettings(settings) {
-    this.data.settings = normalizeSettings({ ...this.data.settings, ...settings });
-    return this.commit();
+  setSettings(settings) {
+    return this.commit((data) => {
+      data.settings = normalizeSettings({ ...data.settings, ...settings });
+    });
   }
 
-  async addNote(note) {
+  addNote(note) {
     const normalized = normalizeNote(note);
-    this.data.notes = this.data.notes.filter((item) => item.id !== normalized.id);
-    this.data.notes.push(normalized);
-    return this.commit();
+    return this.commit((data) => {
+      const day = new Date(normalized.targetDate + "T12:00:00");
+      if (!normalized.content || localDateKey(day) !== normalized.targetDate ||
+          !data.courses.some((c) => c.id === normalized.courseId && c.dayOfWeek === day.getDay())) {
+        throw new Error("请检查备注日期、课程和内容。");
+      }
+      data.notes = data.notes.filter((item) => item.id !== normalized.id);
+      data.notes.push(normalized);
+    });
   }
 
-  async deleteNote(id) {
-    this.data.notes = this.data.notes.filter((item) => item.id !== id);
-    return this.commit();
+  deleteNote(id) {
+    return this.commit((data) => { data.notes = data.notes.filter((item) => item.id !== id); });
   }
 
   getNotesFor(courseId, dateKey) {
@@ -76,42 +137,56 @@ class ScheduleStore extends EventEmitter {
     return Boolean(this.data.delivered[key]);
   }
 
-  async markDelivered(key, notes = []) {
-    this.data.delivered[key] = new Date().toISOString();
+  markDelivered(key, notes = [], expectedCourse) {
     const noteIds = new Set(notes.map((note) => note.id));
-    this.data.notes = this.data.notes.map((note) =>
-      noteIds.has(note.id) ? { ...note, deliveredAt: new Date().toISOString() } : note
-    );
-    return this.commit();
+    return this.commit((data) => {
+      // A queued course edit can complete between the scheduler snapshot and this commit.
+      if (expectedCourse && !data.courses.some((c) => c.id === expectedCourse.id &&
+          c.dayOfWeek === expectedCourse.dayOfWeek && c.startTime === expectedCourse.startTime)) return;
+      const timestamp = new Date().toISOString();
+      data.delivered[key] = timestamp;
+      for (const note of data.notes) if (noteIds.has(note.id)) note.deliveredAt = timestamp;
+    });
   }
 
-  pruneDelivered() {
+  pruneDelivered(data) {
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - 21);
-    for (const [key, timestamp] of Object.entries(this.data.delivered)) {
-      if (new Date(timestamp) < cutoff) delete this.data.delivered[key];
+    for (const [key, timestamp] of Object.entries(data.delivered)) {
+      if (new Date(timestamp) < cutoff) delete data.delivered[key];
     }
-    this.data.notes = this.data.notes.filter((note) => {
+    data.notes = data.notes.filter((note) => {
       const target = new Date(`${note.targetDate}T23:59:59`);
       return target >= cutoff || !note.deliveredAt;
     });
   }
 
-  async commit() {
-    this.pruneDelivered();
-    await this.save();
-    const snapshot = this.snapshot();
-    this.emit("changed", snapshot);
-    return snapshot;
+  // Publish only after the rename succeeds. One failed write must not poison later saves.
+  commit(mutate) {
+    const result = this.saveChain.then(async () => {
+      const next = this.snapshot();
+      mutate(next);
+      this.pruneDelivered(next);
+      await this.writeAtomic(next, true);
+      this.data = next;
+      const snapshot = this.snapshot();
+      this.emit("changed", snapshot);
+      return snapshot;
+    });
+    this.saveChain = result.catch(() => {});
+    return result;
   }
 
-  async save() {
-    const payload = `${JSON.stringify(this.data, null, 2)}\n`;
-    this.saveChain = this.saveChain.then(async () => {
-      await fs.mkdir(path.dirname(this.filePath), { recursive: true });
-      await fs.writeFile(this.filePath, payload, "utf8");
-    });
-    return this.saveChain;
+  async writeAtomic(data, backup) {
+    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
+    const tmp = this.filePath + ".tmp";
+    const bak = this.filePath + ".bak";
+    await fs.writeFile(tmp, JSON.stringify(data, null, 2) + "\n", { encoding: "utf8", flush: true });
+    if (backup) {
+      await fs.copyFile(this.filePath, bak + ".tmp");
+      await fs.rename(bak + ".tmp", bak);
+    }
+    await fs.rename(tmp, this.filePath);
   }
 }
 
@@ -137,7 +212,7 @@ function normalizeCourses(courses) {
       room: String(course.room || "").trim(),
       startTime: normalizeTime(course.startTime, "08:00"),
       endTime: normalizeTime(course.endTime, "08:45"),
-      color: String(course.color || "#9b78ff"),
+      color: String(course.color || "#0a84ff"),
       source: String(course.source || "manual")
     }))
     .filter((course) => course.name)
@@ -149,10 +224,19 @@ function normalizeSettings(value = {}) {
     reminderMinutes: clampInt(value.reminderMinutes, 0, 120, 10),
     alertSeconds: clampInt(value.alertSeconds, 5, 30, 10),
     islandOpacity: clampNumber(value.islandOpacity, 0.7, 1, 0.94),
+    theme: pickOne(value.theme, THEMES, "light"),
+    accent: pickOne(value.accent, ACCENTS, "blue"),
+    alertSound: pickOne(value.alertSound, ALERT_SOUNDS, "class-chime"),
     alwaysOnTop: value.alwaysOnTop !== false,
-    launchAtLogin: value.launchAtLogin !== false,
+    launchAtLogin: value.launchAtLogin === true,
+    reminderPlan: REMINDER_PRESETS.includes(value.reminderPlan) ? value.reminderPlan : "10,5",
+    soundEnabled: value.soundEnabled !== false,
     shortcuts: normalizeShortcuts(value.shortcuts)
   };
+}
+
+function pickOne(value, allowed, fallback) {
+  return allowed.includes(value) ? value : fallback;
 }
 
 function normalizeNote(note = {}) {

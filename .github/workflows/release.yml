@@ -11,21 +11,31 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 20
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
           cache: npm
+      - name: Check release version
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Tag must match package.json v$version" }
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm test
+      - run: npm run test:ocr
+      - run: npm run test:widget
+      - run: npm run test:manager
       - run: npm run build
-      - name: Create release if needed
+      - run: npm run verify:package
+      - name: Publish verified installer, portable launcher and checksums
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release view $env:GITHUB_REF_NAME 2>$null || gh release create $env:GITHUB_REF_NAME --generate-notes --title "Class Island $env:GITHUB_REF_NAME"
-      - name: Upload Windows executable
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload $env:GITHUB_REF_NAME dist/ClassIsland.exe --clobber
+        run: >-
+          gh release create $env:GITHUB_REF_NAME
+          dist/ClassIsland.exe dist/ClassIsland-Setup-x64.exe dist/SHA256SUMS.txt
+          --verify-tag --generate-notes --title "Class Island $env:GITHUB_REF_NAME"

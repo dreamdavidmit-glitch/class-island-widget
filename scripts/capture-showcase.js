@@ -22,6 +22,8 @@ async function capture(name, file, width, height, backgroundColor) {
     backgroundColor,
     webPreferences: {
       preload,
+      offscreen: true,
+      backgroundThrottling: false,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -29,16 +31,21 @@ async function capture(name, file, width, height, backgroundColor) {
     }
   });
   await window.loadURL(pathToFileURL(path.join(root, file)).href);
-  window.showInactive();
+
   await window.webContents.insertCSS("*, *::before, *::after { transition: none !important; animation-duration: 0s !important; }");
-  if (name === "alert") {
-    await window.webContents.executeJavaScript("window.classIsland.showcaseAlert(); document.querySelector('.class-view').remove(); document.querySelector('.idle-view').remove(); document.querySelector('.peek-view').remove(); document.querySelector('.alert-view').style.cssText='opacity:1!important;pointer-events:auto!important;transform:none!important'; document.querySelector('.island').style.cssText='width:544px!important;height:146px!important;border-radius:30px!important'");
+  if (name === "manager") {
+    await window.webContents.executeJavaScript("switchSection('schedule')");
   }
-  await wait(name === "manager" ? 900 : 650);
+  await wait(name === "manager" || name === "today" ? 900 : 650);
   window.webContents.invalidate();
   await wait(120);
   const image = await window.webContents.capturePage();
-  const outputName = name === "alert" ? "alert-reminder.png" : `${name}.png`;
+  if (image.isEmpty()) throw new Error("Empty capture: " + name);
+  if (name === "alert" || name === "class-progress") {
+    const mode = await window.webContents.executeJavaScript("document.querySelector('#widget').dataset.mode");
+    if (mode !== (name === "alert" ? "alert" : "class")) throw new Error("Unexpected mode: " + mode);
+  }
+  const outputName = name === "alert" ? "alert-reminder.png" : name === "today" ? "today.png" : `${name}.png`;
   await fs.writeFile(path.join(outputDir, outputName), image.toPNG());
   window.destroy();
   await wait(120);
@@ -46,9 +53,10 @@ async function capture(name, file, width, height, backgroundColor) {
 
 app.whenReady().then(async () => {
   await fs.mkdir(outputDir, { recursive: true });
-  await capture("alert", "src/renderer/index.html", 592, 194, "#f3f1ec");
-  await capture("class-progress", "src/renderer/index.html", 516, 126, "#f3f1ec");
-  await capture("manager", "src/manager/index.html", 1080, 780, "#f3f1ec");
+  await capture("alert", "src/renderer/index.html", 592, 194, "#eef1f6");
+  await capture("class-progress", "src/renderer/index.html", 516, 126, "#eef1f6");
+  await capture("today", "src/manager/index.html", 1080, 780, "#eef1f6");
+  await capture("manager", "src/manager/index.html", 1080, 780, "#eef1f6");
   app.quit();
 }).catch((error) => {
   console.error(error);

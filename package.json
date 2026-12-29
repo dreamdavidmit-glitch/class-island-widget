@@ -1,24 +1,31 @@
 {
   "name": "class-island-widget",
-  "version": "2.0.0",
+  "version": "5.0.0",
   "description": "离线课表识别与课程提醒 Windows 桌面组件",
   "main": "src/main/main.js",
   "author": "Class Island Widget Contributors",
   "license": "MIT",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "prepare:ocr": "node scripts/prepare-ocr-assets.js",
     "dev": "npm run prepare:ocr && electron .",
     "start": "npm run dev",
-    "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js && node scripts/verify-settings.js",
-    "test:ocr": "node scripts/verify-ocr.js",
+    "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js && node scripts/verify-settings.js && node scripts/verify-startup.js && node scripts/verify-core.js && node scripts/verify-delivery.js",
+    "test:ocr": "npm run prepare:ocr && node scripts/verify-ocr.js",
+    "test:manager": "node scripts/verify-manager.js",
+    "test:widget": "node scripts/verify-widget.js",
+    "verify:package": "node scripts/verify-package.js",
     "docs:screenshots": "electron scripts/capture-showcase.js",
-    "build": "npm run prepare:ocr && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win portable",
-    "build:dir": "npm run prepare:ocr && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --dir"
+    "build": "npm run prepare:ocr && node scripts/build-windows.js && node scripts/verify-package.js --write-sums",
+    "build:dir": "npm run prepare:ocr && node scripts/build-windows.js --dir && node scripts/verify-package.js --dir"
   },
   "build": {
     "appId": "cn.classisland.schedule.widget",
     "productName": "Class Island",
+    "publish": null,
     "directories": {
       "output": "dist"
     },
@@ -27,26 +34,35 @@
       "assets/app-icon.png",
       "assets/tray-icon.png",
       "assets/sounds/**/*",
+      "assets/fonts/*.ttf",
       "package.json",
-      "node_modules/tesseract.js/**/*",
-      "node_modules/tesseract.js-core/**/*"
+      "!node_modules/tesseract.js/{dist,docs,examples,scripts}/**/*",
+      "!node_modules/tesseract.js-core/*.wasm.js"
     ],
     "extraResources": [
+      { "from": "LICENSE", "to": "licenses/ClassIsland-MIT.txt" },
+      { "from": "assets/fonts/OFL.txt", "to": "licenses/NotoSansSC-OFL.txt" },
+      { "from": "node_modules/tesseract.js-core/LICENSE", "to": "licenses/Tesseract-Apache-2.0.txt" },
       {
         "from": "assets/ocr",
         "to": "ocr",
         "filter": [
-          "**/*"
+          "chi_sim.traineddata.gz",
+          "eng.traineddata.gz"
         ]
       }
     ],
-    "asarUnpack": [
-      "node_modules/tesseract.js/**/*",
-      "node_modules/tesseract.js-core/**/*"
-    ],
+    "asarUnpack": ["node_modules/**/*"],
+    "electronLanguages": ["en-US", "zh-CN", "zh-TW"],
     "win": {
       "icon": "assets/app-icon.png",
       "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
         {
           "target": "portable",
           "arch": [
@@ -55,17 +71,35 @@
         }
       ]
     },
+    "nsis": {
+      "artifactName": "ClassIsland-Setup-x64.exe",
+      "include": "build/installer.nsh",
+      "oneClick": true,
+      "perMachine": false,
+      "differentialPackage": false,
+      "preCompressedFileExtensions": null,
+      "createStartMenuShortcut": true,
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
     "portable": {
-      "artifactName": "ClassIsland.exe"
+      "artifactName": "ClassIsland.exe",
+      "unpackDirName": true
     }
   },
   "dependencies": {
-    "@tesseract.js-data/chi_sim": "1.0.0",
-    "@tesseract.js-data/eng": "1.0.0",
     "tesseract.js": "7.0.0"
   },
   "devDependencies": {
-    "electron": "31.7.7",
-    "electron-builder": "24.13.3"
+    "@electron/asar": "4.3.4",
+    "@tesseract.js-data/chi_sim": "1.0.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.8": "11.0.30",
+    "semver@>=7 <7.8.6": "7.8.6",
+    "tar@<8.0.2": "8.2.3"
   }
 }

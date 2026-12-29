@@ -8,21 +8,28 @@
     <link rel="stylesheet" href="manager.css" />
   </head>
   <body>
+    <div class="window-drag" id="windowDrag" aria-hidden="true"></div>
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand">
           <img class="brand-icon" src="../../assets/app-icon.png" width="42" height="42" alt="" />
-          <div class="brand-copy"><strong>Class Island</strong><span>课表提醒 · 本地运行</span></div>
+          <div class="brand-copy"><strong>Class Island</strong><span>课程提醒</span></div>
         </div>
 
         <div class="nav-group">
-          <span class="nav-label">工作台</span>
+          <span class="nav-label">导航</span>
           <nav>
-            <button class="nav-button active" data-section="schedule" type="button" aria-current="page">
+            <button class="nav-button active" data-section="today" type="button" aria-current="page">
+              <span class="nav-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.8"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>
+              </span>
+              <span class="nav-text">今日概览</span>
+            </button>
+            <button class="nav-button" data-section="schedule" type="button">
               <span class="nav-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/><path d="M8 14.5h2.5M13.5 14.5H16M8 17.5h2.5"/></svg>
               </span>
-              <span class="nav-text">课表与识别</span>
+              <span class="nav-text">每周课表</span>
             </button>
             <button class="nav-button" data-section="notes" type="button">
               <span class="nav-icon" aria-hidden="true">
@@ -40,8 +47,18 @@
         </div>
 
         <div class="sidebar-tail">
-          <div class="next-card" aria-live="polite">
-            <div class="next-head"><i class="live-dot" aria-hidden="true"></i><span>NEXT · 下一节</span></div>
+          <div class="sidebar-actions">
+            <button id="quickImportBtn" type="button">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 4-5 4 5"/></svg>
+              图片导入
+            </button>
+            <button id="quickTestBtn" type="button">
+              <svg viewBox="0 0 24 24"><path d="M6 10a6 6 0 1 1 12 0c0 5 2 5 2 7H4c0-2 2-2 2-7Zm4 10q2 2 4 0"/></svg>
+              测试提醒
+            </button>
+          </div>
+          <div class="next-card">
+            <div class="next-head"><i class="live-dot" aria-hidden="true"></i><span id="nextLabel">下一节课</span><span id="nextCountdown" class="next-countdown">—</span></div>
             <strong id="nextClassName">还没有课程</strong>
             <span id="nextClassMeta">导入课表后自动显示</span>
           </div>
@@ -49,7 +66,7 @@
             <span class="privacy-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.2 3 7.2 7 9 4-1.8 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>
             </span>
-            <div><strong>完全本地运行</strong><span>图片、识别和课表均不上传</span></div>
+            <div><strong>离线可用</strong><span>数据仅保存在本机</span></div>
           </div>
         </div>
       </aside>
@@ -57,17 +74,87 @@
       <main class="content">
         <header class="page-header">
           <div class="header-main">
-            <h1 id="pageTitle">课表与图片识别</h1>
-            <p class="page-subtitle" id="pageSubtitle">把课表截图，变成课桌上的静默提醒。</p>
+            <h1 id="pageTitle">今日概览</h1>
+            <p class="page-subtitle" id="pageSubtitle"></p>
           </div>
           <div class="header-side">
-            <span class="date-chip" id="todayChip">—</span>
-            <span id="saveState" class="save-state">已保存</span>
+            <div class="desk-time">
+              <span id="todayChip">—</span>
+              <strong id="heroClock">--:--</strong>
+            </div>
+            <span id="saveState" role="status" class="save-state">已保存</span>
           </div>
         </header>
 
-        <section id="scheduleSection" class="section active">
-          <div class="import-grid">
+        <section id="todaySection" class="section active">
+          <div class="today-layout">
+            <article class="today-hero" id="todayHero">
+              <div class="coast" aria-hidden="true"></div>
+              <div class="hero-info">
+                <span class="hero-kicker"><i aria-hidden="true"></i><span id="heroKicker">下一节</span></span>
+                <h2 id="heroTitle">今日课程</h2>
+                <p id="heroMeta"></p>
+                <div class="hero-count-row">
+                  <strong id="heroCount" class="hero-count">--:--</strong>
+                  <span id="heroCountLabel" class="hero-count-label">距离上课</span>
+                </div>
+                <div class="hero-progress"><span id="heroProgressFill"></span></div>
+                <div class="hero-actions">
+                  <button id="heroPrimaryBtn" class="hero-btn primary" type="button">导入课表</button>
+                  <button id="startManualBtn" class="hero-btn" type="button">手动添加</button>
+                </div>
+              </div>
+            </article>
+
+            <div class="today-columns">
+              <article class="glass-card today-timeline-card">
+                <div class="desk-heading">
+                  <h2 id="timelineTitle">今日课程</h2>
+                  <span id="todayCount" class="count-badge">0 节</span>
+                  <button type="button" id="openTimetable">每周课表 <span aria-hidden="true">→</span></button>
+                </div>
+                <div id="todayList" class="today-list"></div>
+                <div id="todayEmpty" class="empty-state" hidden>
+                  <svg viewBox="0 0 64 54" width="56" height="46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M7 36h48l-6 9H16Z" fill="currentColor" opacity=".18"/><path d="M31 6v25H11L31 6Zm6 7v18h16ZM7 36h48l-6 9H16Z"/><path d="M4 48q7-4 14 0t14 0t14 0t14 0"/>
+                  </svg>
+                  <strong id="emptyHeading">今天没有课</strong>
+                  <small id="todayEmptyHint"></small>
+                </div>
+                <p id="todaySummary"></p>
+                <div class="onboard">
+                  <button type="button" data-task="import"><b>01</b><strong>导入课表</strong><span>选择截图，在本机识别中英文课程。</span></button>
+                  <button type="button" data-task="schedule"><b>02</b><strong>核对课程</strong><span>检查时间和教室，按 Ctrl + S 保存。</span></button>
+                  <button type="button" data-task="settings"><b>03</b><strong>设置提醒</strong><span>选择提前多久提醒，试听提示音。</span></button>
+                </div>
+              </article>
+              <div class="today-side">
+                <article class="glass-card today-stats-card">
+                  <div class="desk-heading"><h2>本周进度</h2><span id="weekProgressLabel"></span></div>
+                  <div id="weekChart" class="week-chart-mini" aria-label="点击星期查看当天课程"></div>
+                  <div class="week-progress-track"><span id="weekProgressFill"></span></div>
+                  <div class="desk-stat"><span>本周 <b id="statCourses">0</b> 节</span><span>共 <b id="statHours">0</b> 小时</span></div>
+                </article>
+                <article class="glass-card desk-note-card">
+                  <div class="desk-heading">
+                    <h2>课前备注</h2>
+                    <span class="count-badge" id="statNotes">0</span>
+                    <button type="button" id="heroNoteBtn" title="写课前备注" aria-label="写课前备注">＋</button>
+                  </div>
+                  <button class="desk-note" type="button" id="quickNoteBtn">
+                    <span id="deskNoteTitle">添加课前备注</span>
+                    <strong id="deskNoteBody">带上实验报告、作业或讲义</strong>
+                  </button>
+                </article>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="scheduleSection" class="section">
+          <details class="import-details" id="importDetails">
+            <summary>从图片导入课表 <span>PNG / JPG · 本地识别</span></summary>
+            <div class="import-grid">
             <article class="glass-card import-card">
               <div class="card-heading">
                 <div>
@@ -84,8 +171,8 @@
                 <span id="dropIcon" class="drop-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V5.5M7.5 10 12 5.5 16.5 10"/><path d="M5 19.5h14"/></svg>
                 </span>
-                <strong id="imageName">选择 PNG / JPG 课表</strong>
-                <small>建议使用清晰横向原图，最大 30 MB</small>
+                <strong id="imageName">选择课表截图</strong>
+                <small>PNG / JPG · 最大 30 MB · 只在本机识别</small>
                 <span class="drop-tags"><span>PNG</span><span>JPG</span><span>离线识别</span></span>
               </button>
               <div class="recognize-row">
@@ -128,22 +215,31 @@
             </article>
           </div>
 
+          </details>
           <article class="glass-card table-card">
             <div class="card-heading table-heading">
               <div>
-                <span class="step">03</span>
                 <div class="heading-copy">
-                  <h2>校对课程 <span id="courseCount" class="count-badge">0 节</span></h2>
-                  <p>识别结果只是候选，确认后才会写入正式课表</p>
+                  <h2>课程编辑 <span id="courseCount" class="count-badge">0 节</span></h2>
+                  <p>Ctrl + S 保存并同步到浮岛</p>
                 </div>
               </div>
               <div class="heading-actions">
-                <button id="addCourseBtn" class="secondary-button" type="button">＋ 手动添加</button>
-                <button id="saveCoursesBtn" class="primary-button" type="button">保存正式课表</button>
+                <button id="addCourseBtn" class="secondary-button" type="button">＋ 添加课程</button>
+                <button id="saveCoursesBtn" class="primary-button" type="button">保存课表</button>
               </div>
             </div>
+            <div class="view-bar">
+              <div class="segmented" id="viewSeg" role="tablist" aria-label="课表视图">
+                <button id="viewListBtn" class="seg-btn active" type="button" data-view="list" role="tab" aria-selected="true">列表</button>
+                <button id="viewGridBtn" class="seg-btn" type="button" data-view="grid" role="tab" aria-selected="false">周视图</button>
+              </div>
+              <button type="button" id="resetCourses" hidden>还原已保存课表</button>
+              <span id="scheduleSummary" class="view-summary">共 0 节</span>
+            </div>
+            <div id="conflictBox" class="warning-box" role="status" hidden></div>
             <div id="warningBox" class="warning-box" hidden></div>
-            <div class="table-wrap">
+            <div id="listView" class="table-wrap">
               <table>
                 <thead><tr><th>星期</th><th>课程名称</th><th>开始</th><th>结束</th><th>教室</th><th>教师</th><th></th></tr></thead>
                 <tbody id="courseRows"></tbody>
@@ -154,6 +250,16 @@
                 </span>
                 <strong>还没有课程</strong>
                 <small>导入课表截图识别，或点「手动添加」写下第一节</small>
+              </div>
+            </div>
+            <div id="weekView" class="week-view" hidden>
+              <div id="weekBoard" class="week-board"></div>
+              <div id="weekEmpty" class="empty-state" hidden>
+                <span class="empty-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10.5h17"/><path d="M12 13v4M10 15h4"/></svg>
+                </span>
+                <strong>这一周还是空的</strong>
+                <small>导入课表截图，或在列表里添加课程</small>
               </div>
             </div>
             <details id="rawDetails" class="raw-details" hidden><summary>查看 OCR 原始文字</summary><pre id="rawText"></pre></details>
@@ -174,8 +280,13 @@
                   </div>
                 </div>
               </div>
-              <p class="section-copy">默认日期是明天。备注会随课程提醒一起弹出。</p>
+              <p class="section-copy">仅可选择尚未到最后一次提醒时间的课程。</p>
               <label class="field"><span>提醒日期</span><input id="noteDate" type="date" /></label>
+              <div class="date-quicks" id="noteDateQuicks" role="group" aria-label="快速选择日期">
+                <button class="date-chip-btn" type="button" data-days="0">今天</button>
+                <button class="date-chip-btn" type="button" data-days="1">明天</button>
+                <button class="date-chip-btn" type="button" data-days="2">后天</button>
+              </div>
               <label class="field"><span>对应课程</span><select id="noteCourse"></select></label>
               <label class="field"><span>要提醒我的内容</span><textarea id="noteContent" rows="5" maxlength="500" placeholder="例如：带实验报告、打印讲义、交数学作业……"></textarea></label>
               <button id="addNoteBtn" class="primary-button wide" type="button">加入这节课的提醒</button>
@@ -199,25 +310,79 @@
         </section>
 
         <section id="settingsSection" class="section">
-          <article class="glass-card settings-card">
-            <div class="card-heading">
-              <div>
-                <span class="step step-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>
+          <article class="glass-card preview-card" aria-label="灵动岛实时预览">
+            <div class="preview-stage">
+              <div class="preview-top">
+                <span class="preview-kicker"><i aria-hidden="true"></i>提醒预览</span>
+                <span id="previewMeta" class="preview-meta">停留 10 秒 · 悬停暂停</span>
+              </div>
+              <div class="preview-island" id="previewIsland" aria-hidden="true">
+                <span class="preview-ring">
+                  <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" class="preview-ring-track" /><circle cx="26" cy="26" r="24" class="preview-ring-fill" /></svg>
+                  <img src="../../assets/app-icon.png" alt="" />
                 </span>
-                <div class="heading-copy">
-                  <h2>提醒与桌面行为</h2>
-                  <p>所有设置只保存在这台电脑上</p>
+                <span class="preview-copy">
+                  <span class="preview-eyebrow">10 MINUTES · 课前提醒</span>
+                  <strong>线性代数</strong>
+                  <small>19:05 · 教二 108</small>
+                </span>
+                <span class="preview-pill">✓　知道了</span>
+              </div>
+              <span class="preview-note">示例课程 · 保存后应用到浮岛</span>
+            </div>
+          </article>
+          <article class="glass-card settings-card">
+            <div class="settings-jump" role="group" aria-label="跳到设置项">
+              <button type="button" data-jump="appearance">外观</button>
+              <button type="button" data-jump="timing">提醒</button>
+              <button type="button" data-jump="desktop">桌面与启动</button>
+              <button type="button" data-jump="keys">快捷键</button>
+            </div>
+            <div class="settings-block" id="appearance">
+              <div class="block-label">外观</div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>界面主题</strong><small>浅色、深色，或跟随 Windows 系统自动切换</small></div>
+                <div class="segmented theme-seg" id="themeSeg" role="radiogroup" aria-label="界面主题">
+                  <button class="seg-btn" type="button" data-theme="light" role="radio" aria-checked="false">浅色</button>
+                  <button class="seg-btn" type="button" data-theme="dark" role="radio" aria-checked="false">深色</button>
+                  <button class="seg-btn" type="button" data-theme="auto" role="radio" aria-checked="false">自动</button>
                 </div>
               </div>
+              <div class="setting-row">
+                <div class="setting-copy"><strong>强调色</strong><small>同时作用于管理界面和桌面灵动岛</small></div>
+                <div class="accent-swatches" id="accentSwatches" role="radiogroup" aria-label="强调色">
+                  <button class="swatch" type="button" data-accent="blue" role="radio" aria-checked="false" title="海蓝" aria-label="海蓝"><i></i></button>
+                  <button class="swatch" type="button" data-accent="violet" role="radio" aria-checked="false" title="星紫" aria-label="星紫"><i></i></button>
+                  <button class="swatch" type="button" data-accent="teal" role="radio" aria-checked="false" title="青碧" aria-label="青碧"><i></i></button>
+                  <button class="swatch" type="button" data-accent="amber" role="radio" aria-checked="false" title="琥珀" aria-label="琥珀"><i></i></button>
+                  <button class="swatch" type="button" data-accent="rose" role="radio" aria-checked="false" title="玫瑰" aria-label="玫瑰"><i></i></button>
+                </div>
+              </div>
+              <label class="setting-row range-row">
+                <div class="setting-copy"><strong>灵动岛不透明度</strong><small>调低后桌面会从胶囊底色里透出来，范围 70%–100%</small></div>
+                <div class="range-field">
+                  <input id="islandOpacity" type="range" min="70" max="100" step="1" value="94" />
+                  <span id="islandOpacityValue">94%</span>
+                </div>
+              </label>
             </div>
 
-            <div class="settings-block">
+            <div class="settings-block" id="timing">
               <div class="block-label">提醒</div>
               <div class="setting-row">
-                <div class="setting-copy"><strong>灵动岛双提醒</strong><small>课前 10 分钟和 5 分钟各展开一次，并播放本地提示音</small></div>
-                <span class="value-pill">10 + 5 分钟</span>
+                <label class="setting-copy" for="reminderPlan"><strong>提醒时间</strong><small>从睡眠恢复时，只补最近一次仍有效的提醒</small></label>
+                <select id="reminderPlan">
+                  <option value="10,5">课前 10 和 5 分钟</option>
+                  <option value="15,5">课前 15 和 5 分钟</option>
+                  <option value="10">课前 10 分钟</option>
+                  <option value="5">课前 5 分钟</option>
+                  <option value="0">上课时</option>
+                </select>
               </div>
+              <label class="setting-row switch-row">
+                <div class="setting-copy"><strong>播放提示音</strong><small>关闭后仍显示浮岛和静音系统通知</small></div>
+                <input id="soundEnabled" type="checkbox" /><i aria-hidden="true"></i>
+              </label>
               <label class="setting-row range-row">
                 <div class="setting-copy"><strong>灵动岛停留时间</strong><small>每条提醒展开多久后自动收起；鼠标悬停时倒计时暂停</small></div>
                 <div class="range-field">
@@ -225,17 +390,30 @@
                   <span id="alertSecondsValue">10 秒</span>
                 </div>
               </label>
+              <div class="setting-row sound-row">
+                <div class="setting-copy"><strong>提醒提示音</strong><small>灵动岛弹出时播放的本地提示音，点一下即可试听</small></div>
+                <div class="sound-picker" id="soundPicker" role="radiogroup" aria-label="提醒提示音">
+                  <button class="sound-pill" type="button" data-sound="class-chime" role="radio" aria-checked="false">经典</button>
+                  <button class="sound-pill" type="button" data-sound="glass" role="radio" aria-checked="false">玻璃</button>
+                  <button class="sound-pill" type="button" data-sound="marimba" role="radio" aria-checked="false">木琴</button>
+                  <button class="sound-pill" type="button" data-sound="aurora" role="radio" aria-checked="false">极光</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-block" id="desktop">
+              <div class="block-label">桌面与启动</div>
               <label class="setting-row switch-row">
                 <div class="setting-copy"><strong>始终置顶</strong><small>让课程胶囊保持在其他窗口上方</small></div>
                 <input id="alwaysOnTop" type="checkbox" /><i aria-hidden="true"></i>
               </label>
               <label class="setting-row switch-row">
-                <div class="setting-copy"><strong>开机自动启动</strong><small>确保隐藏窗口时也不会错过课程提醒</small></div>
+                <div class="setting-copy"><strong>开机自动启动</strong><small id="startupHint">登录 Windows 后在托盘后台运行</small></div>
                 <input id="launchAtLogin" type="checkbox" /><i aria-hidden="true"></i>
               </label>
             </div>
 
-            <div class="settings-block">
+            <div class="settings-block" id="keys">
               <div class="block-label">快捷键</div>
               <div class="shortcut-settings">
                 <div class="shortcut-heading">
@@ -246,17 +424,6 @@
                 <div class="shortcut-row"><span>打开课表管理</span><button id="openScheduleShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+S</button></div>
                 <div class="shortcut-row"><span>添加课前备注</span><button id="addNoteShortcut" class="shortcut-recorder" type="button">Ctrl+Alt+N</button></div>
               </div>
-            </div>
-
-            <div class="settings-block">
-              <div class="block-label">外观</div>
-              <label class="setting-row range-row">
-                <div class="setting-copy"><strong>灵动岛不透明度</strong><small>调低后桌面会从胶囊底色里透出来，范围 70%–100%</small></div>
-                <div class="range-field">
-                  <input id="islandOpacity" type="range" min="70" max="100" step="1" value="94" />
-                  <span id="islandOpacityValue">94%</span>
-                </div>
-              </label>
             </div>
 
             <div class="settings-actions">
