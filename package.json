@@ -13,7 +13,7 @@
     "prepare:ocr": "node scripts/prepare-ocr-assets.js",
     "dev": "npm run prepare:ocr && electron .",
     "start": "npm run dev",
-    "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js && node scripts/verify-settings.js && node scripts/verify-startup.js && node scripts/verify-core.js && node scripts/verify-delivery.js",
+    "test": "node scripts/verify-parser.js && node scripts/verify-reminders.js && node scripts/verify-shortcuts.js && node scripts/verify-settings.js && node scripts/verify-startup.js && node scripts/verify-core.js && node scripts/verify-delivery.js && node scripts/verify-portable.js",
     "test:ocr": "npm run prepare:ocr && node scripts/verify-ocr.js",
     "test:manager": "node scripts/verify-manager.js",
     "test:widget": "node scripts/verify-widget.js",
